@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moguri</string>
+    <string name="setup_title">Connect to your Moguri</string>
+    <string name="setup_body">In Moguri on your computer, open Settings, Integrations, Phone. Turn the gateway on, run the tailscale serve command it shows, then enter your computer\'s tailnet address here. This phone must be signed in to the same tailnet in the Tailscale app.</string>
+    <string name="setup_hint">my-mac.example.ts.net</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_confirm_link">Open this tailnet address in Moguri? Only continue if it is your own computer.</string>
+    <string name="error_empty">Enter your computer\'s tailnet address.</string>
+    <string name="error_malformed">That is not a valid address.</string>
+    <string name="error_not_https">Use the https:// address that tailscale serve shows.</string>
+    <string name="error_no_host">The address needs a host name, such as my-mac.example.ts.net.</string>
+    <string name="error_credentials">Remove the user name or password from the address.</string>
+    <string name="load_failed_title">Can\'t reach Moguri</string>
+    <string name="load_failed_body">%1$s\n\nCheck that Moguri is running, the phone gateway is on, tailscale serve is running, and Tailscale is connected on this phone.</string>
+    <string name="load_failed_ssl">The connection is not secure (certificate error).</string>
+    <string name="retry">Retry</string>
+    <string name="change_gateway">Change address</string>
+    <string name="no_browser">No app can open this link.</string>
+    <string name="shortcut_change_gateway">Change address</string>
+    <string name="shortcut_change_gateway_long">Change Moguri address</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From the mobile client's manifest theme_color. -->
+    <color name="moguri_background">#111015</color>
+    <color name="moguri_text">#F4EFE9</color>
+    <color name="moguri_muted">#B8A69F</color>
+    <color name="moguri_accent">#A58ACF</color>
+    <color name="moguri_error">#D95561</color>
+</resources>
