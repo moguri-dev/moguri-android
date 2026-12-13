@@ -34,6 +34,7 @@ class AppUpdater(private val activity: Activity) {
     private var closed = false
 
     fun checkDaily() {
+        executor.execute(::discardLeftovers)
         val now = System.currentTimeMillis()
         if (now - preferences.getLong(KEY_CHECKED, 0L) in 0 until DAY_MS) return
         executor.execute {
@@ -48,6 +49,19 @@ class AppUpdater(private val activity: Activity) {
     } catch (error: IOException) {
         Log.w(TAG, "Could not check for a newer version: ${error.message}")
         null
+    }
+
+    /** A download that was cut off (the app was closed mid-way) leaves a half-written install session: remove it. */
+    private fun discardLeftovers() {
+        val installer = activity.packageManager.packageInstaller
+        for (session in installer.mySessions) {
+            if (session.isActive || session.isCommitted) continue
+            try {
+                installer.abandonSession(session.sessionId)
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Could not remove a leftover update download.", error)
+            }
+        }
     }
 
     fun close() {
