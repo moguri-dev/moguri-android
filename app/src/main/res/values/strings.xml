@@ -19,4 +19,15 @@
     <string name="no_browser">No app can open this link.</string>
     <string name="shortcut_change_gateway">Change address</string>
     <string name="shortcut_change_gateway_long">Change Moguri address</string>
+    <string name="notify_channel_status">Connection</string>
+    <string name="notify_channel_sessions">Sessions</string>
+    <string name="notify_status_title">Moguri notifications</string>
+    <string name="notify_status_connecting">Connecting to your computer…</string>
+    <string name="notify_status_connected">Connected to your computer</string>
+    <string name="notify_status_waiting">Can\'t reach your computer. Trying again.</string>
+    <string name="notify_status_refused">Your computer refused this phone. Open Moguri to reconnect.</string>
+    <string name="notify_needs_input">A session needs your input.</string>
+    <string name="notify_finished">A session finished.</string>
+    <string name="notify_failed">A session failed.</string>
+    <string name="notify_permission_denied">Notifications are blocked for Moguri. Allow them in Android settings to see them.</string>
 </resources>

@@ -2,8 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// Release builds pass -PmoguriVersion=X.Y.Z (from the vX.Y.Z tag); local and CI builds use the default.
-val moguriVersion = providers.gradleProperty("moguriVersion").getOrElse("0.1.0")
+// The version lives in gradle.properties; a merge to main that changes it is tagged and released (docs/releasing.md).
+val moguriVersion = providers.gradleProperty("moguriVersion").get()
 val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+)$""").matchEntire(moguriVersion)?.destructured?.toList()?.map(String::toInt)
     ?: throw GradleException("moguriVersion must look like 1.2.3, got \"$moguriVersion\".")
 
@@ -65,5 +65,8 @@ android {
 
 dependencies {
     implementation(libs.androidx.activity)
+    implementation(libs.okhttp)
     testImplementation(libs.junit)
+    // Android's own org.json is a stub on the JVM; unit tests need a real one.
+    testImplementation(libs.json)
 }

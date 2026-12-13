@@ -1,11 +1,14 @@
 package dev.moguri.android
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -59,6 +62,8 @@ class MainActivity : ComponentActivity() {
         })
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) load(startUrl)
+        // The system may have stopped the connection while the app was away; opening the app is allowed to start it again.
+        NotificationService.sync(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -86,7 +91,8 @@ class MainActivity : ComponentActivity() {
         return "$stored/"
     }
 
-    @SuppressLint("SetJavaScriptEnabled") // The client is a JavaScript app; it is only ever loaded from the paired gateway origin.
+    // The client is a JavaScript app, only ever loaded from the paired gateway origin; the bridge holds no method that reads data back out.
+    @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         with(webView.settings) {
@@ -100,6 +106,25 @@ class MainActivity : ComponentActivity() {
             userAgentString = "$userAgentString MoguriAndroid/${BuildConfig.VERSION_NAME}"
         }
         webView.webViewClient = GatewayClient()
+        // Reachable only from the paired gateway's own pages: every other origin is refused before it loads.
+        webView.addJavascriptInterface(NotificationBridge(origin, NotificationStore(this), ::notificationsChanged), NotificationBridge.NAME)
+    }
+
+    /** Called on a WebView thread when the page's notification switch changes. */
+    private fun notificationsChanged(enabled: Boolean) {
+        runOnUiThread {
+            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            }
+            NotificationService.sync(this)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, R.string.notify_permission_denied, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun load(url: String) {
@@ -183,6 +208,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "MoguriGateway"
         private const val EXTRA_START_URL = "dev.moguri.android.START_URL"
+        private const val REQUEST_NOTIFICATIONS = 1
 
         fun open(context: Context, startUrl: String): Intent =
             Intent(context, MainActivity::class.java)

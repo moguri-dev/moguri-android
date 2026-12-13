@@ -2,6 +2,8 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # Auto release dispatches this on the tag it just pushed: a tag pushed by a workflow does not start other workflows.
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency:

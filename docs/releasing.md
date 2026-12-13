@@ -1,6 +1,6 @@
 # Releasing
 
-Release APKs are built and signed by `.github/workflows/release.yml` when a `vX.Y.Z` tag is pushed. The tag sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every tag must be higher than the last one.
+The app version is `moguriVersion` in `gradle.properties`. When a merge to `main` carries a version that has no `vX.Y.Z` tag yet, `.github/workflows/auto-release.yml` tags it and starts `.github/workflows/release.yml`, which builds, signs and publishes the APK. The version sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every release must be higher than the last one.
 
 ## One-time: signing key
 
@@ -25,11 +25,7 @@ The workflow fails with the names of any missing secrets. The keystore is writte
 
 ## Each release
 
-```sh
-git checkout main && git pull
-git tag v0.1.0
-git push origin v0.1.0
-```
+Bump `moguriVersion` in a pull request and merge it. Nothing else is needed: a merge that does not change the version releases nothing. Pushing a `vX.Y.Z` tag by hand still works and releases that tag.
 
 The workflow runs the unit tests, builds the signed release APK, checks it with `apksigner verify`, and publishes a GitHub release with `moguri-X.Y.Z.apk` and `SHA256SUMS`.
 
@@ -38,7 +34,7 @@ The workflow runs the unit tests, builds the signed release APK, checks it with 
 ```sh
 export MOGURI_ANDROID_KEYSTORE=/path/to/moguri-release.jks
 export MOGURI_ANDROID_KEYSTORE_PASSWORD=... MOGURI_ANDROID_KEY_ALIAS=moguri MOGURI_ANDROID_KEY_PASSWORD=...
-./gradlew :app:assembleRelease -PmoguriVersion=0.1.0
+./gradlew :app:assembleRelease
 ```
 
 Without those variables, `assembleRelease` produces `app-release-unsigned.apk`.
