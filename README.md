@@ -12,6 +12,7 @@ The app is a thin native shell around the [Moguri mobile client](https://github.
 
 ## What it does
 
+- Checks GitHub once a day for a newer release of the app and offers to install it. The download is checked against the release checksum, and Android only accepts it when it is signed with the same key. Nothing is downloaded before you agree. The download goes straight into Android's installer, never into your Downloads folder, and Android deletes it once the update is installed or cancelled.
 - When you open the app and no VPN is up, it offers to connect Tailscale: it asks the Tailscale app to connect and opens it if that does not work. If Tailscale is not installed, it offers to get it. Signing in and Android's VPN permission stay in the Tailscale app.
 - First run asks for your computer's tailnet address (for example `my-mac.example.ts.net`) and remembers it.
 - Shows the mobile client full screen: Inbox, sessions, chat, Stop, questions and one-off approvals. See the client's [threat model](https://github.com/moguri-dev/moguri-mobile-client/blob/main/docs/threat-model.md) for what a paired phone can and cannot do.

@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private var mainFrameFailed = false
     private var webViewDestroyed = false
     private var tailscaleDialog: AlertDialog? = null
+    private var updater: AppUpdater? = null
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) load(startUrl)
         if (savedInstanceState == null) offerTailscale()
+        updater = AppUpdater(this).also(AppUpdater::checkDaily)
         // The system may have stopped the connection while the app was away; opening the app is allowed to start it again.
         NotificationService.sync(this)
     }
@@ -242,6 +244,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         tailscaleDialog?.dismiss()
+        updater?.close()
         if (::webView.isInitialized && !webViewDestroyed) webView.destroy()
         super.onDestroy()
     }
