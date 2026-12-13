@@ -2,11 +2,12 @@ package dev.moguri.android
 
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URLEncoder
 import java.util.Locale
 
 /** What the person typed or a link carried, checked as the address of a Moguri phone gateway behind Tailscale Serve. */
 sealed interface GatewayInput {
-    /** [origin] is `https://host[:port]`; [startUrl] is the client root, keeping a `#pair=CODE` fragment. */
+    /** [origin] is `https://host[:port]`; [startUrl] is the client root, keeping a `#pair=CODE` or `#session=ID` fragment. */
     data class Valid(val origin: String, val startUrl: String) : GatewayInput
 
     data class Invalid(val reason: Reason) : GatewayInput
@@ -35,9 +36,13 @@ object GatewayUrl {
             return GatewayInput.Invalid(reason)
         }
         val origin = originOf(uri) ?: return GatewayInput.Invalid(GatewayInput.Reason.MALFORMED)
-        val pairing = uri.rawFragment?.takeIf { it.startsWith("pair=") }?.let { "#$it" } ?: ""
-        return GatewayInput.Valid(origin, "$origin/$pairing")
+        // The client reads only these two fragments: a pairing code, and the session a notification names.
+        val fragment = uri.rawFragment?.takeIf { it.startsWith("pair=") || it.startsWith("session=") }?.let { "#$it" } ?: ""
+        return GatewayInput.Valid(origin, "$origin/$fragment")
     }
+
+    /** The client URL that opens one session, as a tapped notification does. */
+    fun sessionUrl(origin: String, sessionId: String): String = "$origin/#session=${URLEncoder.encode(sessionId, "UTF-8").replace("+", "%20")}"
 
     /** The normalized https origin of [url], or null when it is not an https URL with a host. */
     fun originOf(url: String): String? = try {

@@ -1,1 +1,1 @@
-# No reflection or JavaScript interfaces: the default optimize rules are enough.
+# The default optimize rules keep @JavascriptInterface methods, and OkHttp ships its own rules.

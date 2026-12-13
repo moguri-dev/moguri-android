@@ -8,18 +8,26 @@ The app is a thin native shell around the [Moguri mobile client](https://github.
 - the gateway's same-origin check passes, because the client comes from the gateway itself;
 - the app never holds the main service token, only the paired device token the client stores.
 
-> **Status: skeleton.** It builds, installs and loads the gateway, but has not been tried end to end against a real Moguri on a real tailnet yet. There are no push notifications yet.
+> **Status: alpha.** Everything the mobile client does works here, plus Android notifications. It is built and tested in CI; try it against your own Moguri before relying on it.
 
 ## What it does
 
 - First run asks for your computer's tailnet address (for example `my-mac.example.ts.net`) and remembers it.
 - Shows the mobile client full screen: Inbox, sessions, chat, Stop, questions and one-off approvals. See the client's [threat model](https://github.com/moguri-dev/moguri-mobile-client/blob/main/docs/threat-model.md) for what a paired phone can and cannot do.
+- **Notifications** when a session needs your input, finished or failed. Turn on **Phone notifications** in Moguri on your computer, then tap **Turn on notifications** in the app. Tapping one opens its session.
+- **Terminal and agent commands** from the client: open a session's terminal, run commands and read their output, once **Phone terminals** is on in Moguri on your computer.
 - Opens `https://*.ts.net` links, such as `https://my-mac.example.ts.net/#pair=ABCD-2345`, and pre-fills the pairing code. A link to a different computer always asks you to confirm before switching.
 - Links to other sites open in your browser. Certificate errors are always refused.
 - Long-press the app icon, then **Change address**, to point it at another computer.
 - Nothing is backed up or transferred to a new phone: pair again after a reinstall.
 
 Requires Android 11 (API 30) or newer and the [Tailscale app](https://tailscale.com/download/android) signed in to the same tailnet as your computer.
+
+## Notifications
+
+A WebView has no Web Push, and this app uses no push service at all. While notifications are on, the app keeps one connection to your computer's gateway over your tailnet and Android shows an ongoing "Moguri notifications" entry for it (you can hide that channel in Android settings; the session notifications are a separate channel). Each message from the gateway says only that a session needs input, finished or failed, with the session's ID: never a title, a prompt, a path or output. The app shows a fixed sentence.
+
+To hold that connection the app stores the paired device token in its private storage, which is not backed up. Turning notifications off in the client deletes it and stops the connection. The connection comes back after a restart of the phone, and reconnects by itself when your computer or tailnet was away (waiting up to five minutes between tries).
 
 ## Setup
 
@@ -50,6 +58,7 @@ Needs JDK 17 or newer (CI uses 21) and the Android SDK (Android Studio, or `ANDR
 Layout:
 
 - `app/src/main/kotlin/dev/moguri/android/MainActivity.kt`: the WebView, navigation rules, error screen.
+- `NotificationService.kt`: the foreground connection and the notifications. `NotificationBridge.kt`: `window.MoguriAndroid`, the three calls the client's notification switch makes. `PhoneNotices.kt`: the socket's wire format (unit tested). `NotificationStore.kt`: what the connection needs. `BootReceiver.kt`: restart after boot.
 - `SetupActivity.kt`: the address screen. `GatewayUrl.kt`: address parsing and origin checks (unit tested). `GatewayStore.kt`: the remembered origin.
 
 ## Releasing
