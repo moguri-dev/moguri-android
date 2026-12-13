@@ -17,7 +17,7 @@ class PhoneNoticesTest {
     @Test
     fun `authenticate frame has exactly the gateway's fields`() {
         val frame = JSONObject(PhoneNotices.authenticate("generated-token", "generated-profile", 132))
-        assertEquals(setOf("type", "protocolVersion", "token", "after", "profileId"), frame.keySet())
+        assertEquals(setOf("type", "protocolVersion", "token", "after", "profileId"), frame.keys().asSequence().toSet())
         assertEquals("authenticate", frame.getString("type"))
         assertEquals(132, frame.getInt("protocolVersion"))
         assertEquals(0, frame.getInt("after"))
