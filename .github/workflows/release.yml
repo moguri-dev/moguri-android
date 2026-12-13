@@ -50,7 +50,7 @@ jobs:
           export MOGURI_ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$MOGURI_ANDROID_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$MOGURI_ANDROID_KEYSTORE"
-          ./gradlew --stacktrace :app:testReleaseUnitTest :app:assembleRelease -PmoguriVersion="${TAG#v}"
+          ./gradlew --stacktrace :app:testDebugUnitTest :app:assembleRelease -PmoguriVersion="${TAG#v}"
       - name: Verify signature and checksum
         env:
           TAG: ${{ github.ref_name }}

@@ -2,6 +2,7 @@ package dev.moguri.android
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,8 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -35,6 +38,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var errorPanel: View
     private var mainFrameFailed = false
     private var webViewDestroyed = false
+    private var tailscaleDialog: AlertDialog? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +67,7 @@ class MainActivity : ComponentActivity() {
         })
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) load(startUrl)
+        if (savedInstanceState == null) offerTailscale()
         // The system may have stopped the connection while the app was away; opening the app is allowed to start it again.
         NotificationService.sync(this)
     }
@@ -125,6 +131,35 @@ class MainActivity : ComponentActivity() {
         if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, R.string.notify_permission_denied, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** Opening the app without a VPN can't reach the computer, so offer to connect Tailscale (or to get it) once per launch. */
+    private fun offerTailscale() {
+        val prompt = Tailscale.promptFor(Tailscale.vpnActive(this), Tailscale.installed(this)) ?: return
+        val connect = prompt == Tailscale.Prompt.CONNECT
+        tailscaleDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.tailscale_title)
+            .setMessage(if (connect) R.string.tailscale_connect_body else R.string.tailscale_install_body)
+            .setPositiveButton(if (connect) R.string.tailscale_connect else R.string.tailscale_install) { _, _ ->
+                if (connect) awaitVpn(if (Tailscale.requestConnect(this)) VPN_WAIT_ATTEMPTS else 0)
+                else if (!Tailscale.openInstall(this)) Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.not_now, null)
+            .show()
+    }
+
+    /** Reloads once the VPN is up. If Tailscale did not connect on request, opens it so the person can. */
+    private fun awaitVpn(attempts: Int) {
+        if (isFinishing || isDestroyed) return
+        if (Tailscale.vpnActive(this)) {
+            load(webView.url ?: "$origin/")
+            return
+        }
+        if (attempts <= 0) {
+            if (!Tailscale.openApp(this)) Toast.makeText(this, R.string.tailscale_open_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        handler.postDelayed({ awaitVpn(attempts - 1) }, VPN_WAIT_STEP_MS)
     }
 
     private fun load(url: String) {
@@ -192,7 +227,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::webView.isInitialized && !webViewDestroyed) webView.onResume()
+        if (::webView.isInitialized && !webViewDestroyed) {
+            webView.onResume()
+            // Back from the Tailscale app with the VPN up: the page that could not load gets another try.
+            if (mainFrameFailed && Tailscale.vpnActive(this)) load(webView.url ?: "$origin/")
+        }
     }
 
     override fun onPause() {
@@ -201,6 +240,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        tailscaleDialog?.dismiss()
         if (::webView.isInitialized && !webViewDestroyed) webView.destroy()
         super.onDestroy()
     }
@@ -209,6 +250,8 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "MoguriGateway"
         private const val EXTRA_START_URL = "dev.moguri.android.START_URL"
         private const val REQUEST_NOTIFICATIONS = 1
+        private const val VPN_WAIT_ATTEMPTS = 10
+        private const val VPN_WAIT_STEP_MS = 500L
 
         fun open(context: Context, startUrl: String): Intent =
             Intent(context, MainActivity::class.java)
