@@ -77,7 +77,7 @@ Sideloading needs "Install unknown apps" allowed for the app you open the APK wi
 
 Updates keep your pairings, because every release is signed with the same key. That also means you can switch to Obtainium with the app already installed.
 
-Moguri asks Android which app installed it, and does not offer updates itself when that was Obtainium. If you installed the first APK by hand, Moguri keeps offering updates until Obtainium has installed one. The same goes for an Obtainium setup that installs under another app's name.
+Moguri asks Android which app installed it, and does not offer updates itself when that was Obtainium. If you installed the first APK by hand, Moguri keeps offering updates until Obtainium has installed one. It also keeps offering them when Obtainium is set to install under another app's name.
 
 ## Development
 
