@@ -37,6 +37,9 @@ object AppUpdate {
         }
     }
 
+    /** Obtainium updates the app itself, so a prompt here would ask twice. [installer] is Android's installer of record. */
+    fun managedByObtainium(installer: String?): Boolean = installer == "dev.imranr.obtainium" || installer == "dev.imranr.obtainium.fdroid"
+
     /** True only when both are plain X.Y.Z versions and [candidate] is higher. */
     fun newer(candidate: String, installed: String): Boolean {
         val next = numbers(candidate) ?: return false

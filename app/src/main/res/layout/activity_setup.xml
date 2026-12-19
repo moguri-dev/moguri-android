@@ -43,7 +43,7 @@
             android:layout_marginTop="24dp"
             android:autofillHints="url"
             android:hint="@string/setup_hint"
-            android:imeOptions="actionGo"
+            android:imeOptions="actionNext"
             android:inputType="textUri"
             android:minHeight="48dp"
             android:textColor="@color/moguri_text"
@@ -57,6 +57,20 @@
             android:accessibilityLiveRegion="polite"
             android:textColor="@color/moguri_error"
             android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/setup_name"
+            android:imeOptions="actionGo"
+            android:importantForAutofill="no"
+            android:inputType="textCapWords"
+            android:maxLength="40"
+            android:minHeight="48dp"
+            android:textColor="@color/moguri_text"
+            android:textColorHint="@color/moguri_muted" />
 
         <Button
             android:id="@+id/connect"

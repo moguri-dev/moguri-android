@@ -55,9 +55,9 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          apk=app/build/outputs/apk/release/app-release.apk
-          if [[ ! -f "$apk" ]]; then
-            echo "::error::$apk was not produced; the release build was not signed."; exit 1
+          apk="$(scripts/single-apk.sh app/build/outputs/apk/release)"
+          if [[ "$(basename "$apk")" != app-release.apk ]]; then
+            echo "::error::$apk is not signed."; exit 1
           fi
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$apksigner" verify --print-certs "$apk"

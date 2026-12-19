@@ -10,9 +10,10 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 
-/** Asks for the computer's tailnet address. A link from another app only pre-fills it: the person always confirms. */
+/** Adds a computer by its tailnet address. A link from another app only pre-fills it: the person always confirms. */
 class SetupActivity : ComponentActivity() {
     private lateinit var address: EditText
+    private lateinit var name: EditText
     private lateinit var error: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,14 +21,15 @@ class SetupActivity : ComponentActivity() {
         setContentView(R.layout.activity_setup)
         findViewById<View>(R.id.root).padForSystemBars()
         address = findViewById(R.id.address)
+        name = findViewById(R.id.name)
         error = findViewById(R.id.address_error)
 
         val fromLink = intent.getStringExtra(EXTRA_LINK)
         if (fromLink != null) findViewById<TextView>(R.id.setup_body).setText(R.string.setup_confirm_link)
-        if (savedInstanceState == null) address.setText(fromLink ?: GatewayStore(this).origin().orEmpty())
+        if (savedInstanceState == null) address.setText(fromLink.orEmpty())
 
         findViewById<Button>(R.id.connect).setOnClickListener { connect() }
-        address.setOnEditorActionListener { _, actionId, _ ->
+        name.setOnEditorActionListener { _, actionId, _ ->
             (actionId == EditorInfo.IME_ACTION_GO).also { if (it) connect() }
         }
     }
@@ -39,7 +41,9 @@ class SetupActivity : ComponentActivity() {
                 error.visibility = View.VISIBLE
             }
             is GatewayInput.Valid -> {
-                GatewayStore(this).save(parsed.origin)
+                val computers = ComputerStore(this)
+                computers.put(parsed.origin, name.text.toString())
+                computers.select(parsed.origin)
                 startActivity(MainActivity.open(this, parsed.startUrl))
                 finish()
             }

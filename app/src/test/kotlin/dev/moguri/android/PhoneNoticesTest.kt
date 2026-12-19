@@ -2,6 +2,8 @@ package dev.moguri.android
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -16,27 +18,62 @@ class PhoneNoticesTest {
 
     @Test
     fun `authenticate frame has exactly the gateway's fields`() {
-        val frame = JSONObject(PhoneNotices.authenticate("generated-token", "generated-profile", 132))
+        val link = NotificationLink("https://host.ts.net", "generated-token", "generated-profile", 132)
+        val frame = JSONObject(PhoneNotices.authenticate(link, 41))
         assertEquals(setOf("type", "protocolVersion", "token", "after", "profileId"), frame.keys().asSequence().toSet())
         assertEquals("authenticate", frame.getString("type"))
         assertEquals(132, frame.getInt("protocolVersion"))
-        assertEquals(0, frame.getInt("after"))
+        assertEquals(41, frame.getInt("after"))
     }
 
     @Test
-    fun `ready and notification frames are read, everything else is ignored`() {
-        assertEquals(PhoneFrame.Ready, PhoneNotices.parse("""{"type":"ready"}"""))
+    fun `every kind of notification is read, with its position`() {
+        for (kind in PhoneNotice.Kind.entries) {
+            assertEquals(
+                PhoneFrame.Notice(7, PhoneNotice("generated-attention", kind, "generated-session")),
+                PhoneNotices.parse("""{"type":"notification","seq":7,"notification":{"id":"generated-attention","kind":"${kind.wire}","sessionId":"generated-session","at":"2026-01-02T09:00:00.000Z"}}"""),
+            )
+        }
+        assertEquals(setOf("needs-input", "finished", "failed", "stopped"), PhoneNotice.Kind.entries.map { it.wire }.toSet())
         assertEquals(
-            PhoneFrame.Notice(PhoneNotice("generated-attention", PhoneNotice.Kind.NEEDS_INPUT, "generated-session")),
-            PhoneNotices.parse("""{"type":"notification","notification":{"id":"generated-attention","kind":"needs-input","sessionId":"generated-session","at":"2026-01-02T09:00:00.000Z"}}"""),
+            PhoneFrame.Notice(7, PhoneNotice("generated-attention", PhoneNotice.Kind.FAILED, null)),
+            PhoneNotices.parse("""{"type":"notification","seq":7,"notification":{"id":"generated-attention","kind":"failed","sessionId":null}}"""),
         )
-        assertEquals(
-            PhoneFrame.Notice(PhoneNotice("generated-attention", PhoneNotice.Kind.FAILED, null)),
-            PhoneNotices.parse("""{"type":"notification","notification":{"id":"generated-attention","kind":"failed","sessionId":null}}"""),
-        )
-        assertEquals(PhoneFrame.Unknown, PhoneNotices.parse("""{"type":"notification","notification":{"id":"generated-attention","kind":"renamed"}}"""))
-        assertEquals(PhoneFrame.Unknown, PhoneNotices.parse("""{"type":"event","event":{}}"""))
-        assertEquals(PhoneFrame.Unknown, PhoneNotices.parse("not json"))
+    }
+
+    @Test
+    fun `title and body are single bounded lines, and absent when the computer sends none`() {
+        val frame = PhoneNotices.parse("""{"type":"notification","seq":8,"notification":{"id":"a","kind":"finished","sessionId":"s","title":" Generated\n name ","body":"${"x".repeat(900)}"}}""") as PhoneFrame.Notice
+        assertEquals("Generated name", frame.notice.title)
+        assertEquals(500, frame.notice.body?.length)
+        val bare = PhoneNotices.parse("""{"type":"notification","seq":8,"notification":{"id":"a","kind":"finished","sessionId":"s","title":null,"body":" "}}""") as PhoneFrame.Notice
+        assertNull(bare.notice.title)
+        assertNull(bare.notice.body)
+    }
+
+    @Test
+    fun `ready and dismiss frames are read, everything else is ignored`() {
+        assertEquals(PhoneFrame.Ready(12), PhoneNotices.parse("""{"type":"ready","seq":12}"""))
+        assertEquals(PhoneFrame.Dismiss(13, listOf("a", "b")), PhoneNotices.parse("""{"type":"dismiss","seq":13,"ids":["a","","b"]}"""))
+        for (text in listOf("""{"type":"ready"}""", """{"type":"dismiss","seq":1}""", """{"type":"notification","seq":1,"notification":{"id":"a","kind":"renamed"}}""", """{"type":"event","seq":1}""", "not json")) {
+            assertEquals(PhoneFrame.Unknown, PhoneNotices.parse(text))
+        }
+    }
+
+    @Test
+    fun `the same notification ID on two computers has two tags`() {
+        assertNotEquals(PhoneNotices.tag("https://home.ts.net", "a"), PhoneNotices.tag("https://work.ts.net", "a"))
+        // Removing a computer clears the tags that start with its own: a port must not make one computer's a prefix of another's.
+        assertFalse(PhoneNotices.tag("https://home.ts.net:8443", "a").startsWith(PhoneNotices.tag("https://home.ts.net", "")))
+    }
+
+    @Test
+    fun `a stored link comes back for its own computer only when it is whole`() {
+        val link = NotificationLink("https://home.ts.net", "generated-token", "generated-profile", 134)
+        assertEquals(link, NotificationLinks.decode(link.origin, NotificationLinks.encode(link)))
+        for (stored in listOf("not json", "{}", """{"token":"","profileId":"p","protocolVersion":134}""", """{"token":"t","profileId":"p","protocolVersion":0}""")) {
+            assertNull(NotificationLinks.decode(link.origin, stored))
+        }
     }
 
     @Test
