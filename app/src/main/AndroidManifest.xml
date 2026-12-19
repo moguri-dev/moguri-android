@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Keeps a sleeping phone awake for the seconds a reconnect takes. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Only for updating this app itself from its own GitHub releases, after the person agrees. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -17,6 +19,9 @@
     <!-- Lets the app see whether Tailscale is installed and ask it to connect. -->
     <queries>
         <package android:name="com.tailscale.ipn" />
+        <!-- Lets the app see that Obtainium installed it, so it does not offer the same update a second time. -->
+        <package android:name="dev.imranr.obtainium" />
+        <package android:name="dev.imranr.obtainium.fdroid" />
     </queries>
 
     <application
@@ -50,10 +55,15 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Exported so the launcher shortcut can open it; it only pre-fills an address the person must confirm. -->
+        <!-- Exported so the launcher shortcut can open it; it takes no input from the intent. -->
+        <activity
+            android:name=".ComputersActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="true" />
+
         <activity
             android:name=".SetupActivity"
-            android:exported="true"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Holds the private connection to the person's own computer that delivers session notifications. No push service is involved. -->

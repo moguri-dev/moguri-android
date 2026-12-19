@@ -27,15 +27,20 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import java.lang.ref.WeakReference
 
 /**
  * Shows the Moguri mobile client exactly as the computer's phone gateway serves it. Loading it from the gateway, not
  * bundling it, keeps the client on the same protocol version as the desktop and passes the gateway's same-origin check.
  */
 class MainActivity : ComponentActivity() {
+    private lateinit var computers: ComputerStore
+
+    /** The one computer this screen shows. Switching opens a new screen, so a page and its bridge never change computers. */
     private lateinit var origin: String
     private lateinit var webView: WebView
     private lateinit var errorPanel: View
+    private var pageName: String? = null
     private var mainFrameFailed = false
     private var webViewDestroyed = false
     private var tailscaleDialog: AlertDialog? = null
@@ -44,13 +49,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val stored = GatewayStore(this).origin()
-        val startUrl = startUrlFor(intent, stored)
-        if (stored == null || startUrl == null) {
+        computers = ComputerStore(this)
+        val startUrl = startUrlFor(intent)
+        val computer = computers.current()
+        if (computer == null || startUrl == null) {
             finish()
             return
         }
-        origin = stored
+        origin = computer.origin
+        open = WeakReference(this)
 
         setContentView(R.layout.activity_main)
         findViewById<View>(R.id.root).padForSystemBars()
@@ -58,7 +65,7 @@ class MainActivity : ComponentActivity() {
         errorPanel = findViewById(R.id.error_panel)
         findViewById<View>(R.id.retry).setOnClickListener { load(webView.url ?: "$origin/") }
         findViewById<View>(R.id.change_gateway).setOnClickListener {
-            startActivity(Intent(this, SetupActivity::class.java))
+            startActivity(Intent(this, ComputersActivity::class.java))
         }
         configureWebView()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -67,7 +74,8 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) load(startUrl)
+        val saved = savedInstanceState?.takeIf { it.getString(STATE_ORIGIN) == origin }
+        if (saved == null || webView.restoreState(saved) == null) load(startUrl)
         if (savedInstanceState == null) offerTailscale()
         updater = AppUpdater(this).also(AppUpdater::checkDaily)
         // The system may have stopped the connection while the app was away; opening the app is allowed to start it again.
@@ -77,29 +85,36 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        startUrlFor(intent, origin)?.let(::load)
+        val startUrl = startUrlFor(intent) ?: return
+        if (GatewayUrl.originOf(startUrl) == origin) return load(startUrl)
+        startActivity(open(this, startUrl))
+        finish()
     }
 
     /**
-     * Where to start, or null after handing off to setup. A link or extra for another origin never switches the
-     * gateway silently: the person confirms it in [SetupActivity] first.
+     * Where to start, or null after handing off to setup. A notification or link for one of the person's computers switches to it. An
+     * address the app does not know yet is never opened silently: the person confirms it in [SetupActivity] first.
      */
-    private fun startUrlFor(intent: Intent, stored: String?): String? {
+    private fun startUrlFor(intent: Intent): String? {
         val requested = intent.getStringExtra(EXTRA_START_URL) ?: intent.dataString.takeIf { intent.action == Intent.ACTION_VIEW }
         if (requested != null) {
             val parsed = GatewayUrl.parse(requested)
-            if (parsed is GatewayInput.Valid && parsed.origin == stored) return parsed.startUrl
+            if (parsed is GatewayInput.Valid && computers.find(parsed.origin) != null) {
+                computers.select(parsed.origin)
+                return parsed.startUrl
+            }
             startActivity(SetupActivity.confirmLink(this, requested))
             return null
         }
-        if (stored == null) {
+        val current = computers.current()
+        if (current == null) {
             startActivity(Intent(this, SetupActivity::class.java))
             return null
         }
-        return "$stored/"
+        return "${current.origin}/"
     }
 
-    // The client is a JavaScript app, only ever loaded from the paired gateway origin; the bridge holds no method that reads data back out.
+    // The client is a JavaScript app, only ever loaded from the paired gateway origin; the bridge hands back only this computer's own name.
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -115,8 +130,11 @@ class MainActivity : ComponentActivity() {
         }
         webView.webViewClient = GatewayClient()
         // Reachable only from the paired gateway's own pages: every other origin is refused before it loads.
-        webView.addJavascriptInterface(NotificationBridge(origin, NotificationStore(this), ::notificationsChanged), NotificationBridge.NAME)
+        webView.addJavascriptInterface(NotificationBridge(origin, NotificationStore(this), computers, ::notificationsChanged, ::openComputers), NotificationBridge.NAME)
     }
+
+    /** Called on a WebView thread when the page's computer name is tapped. */
+    private fun openComputers() = runOnUiThread { startActivity(Intent(this, ComputersActivity::class.java)) }
 
     /** Called on a WebView thread when the page's notification switch changes. */
     private fun notificationsChanged(enabled: Boolean) {
@@ -172,6 +190,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showError(message: CharSequence) {
         mainFrameFailed = true
+        findViewById<TextView>(R.id.error_title).text = getString(R.string.load_failed_title, computers.find(origin)?.name ?: getString(R.string.app_name))
         findViewById<TextView>(R.id.error_text).text = getString(R.string.load_failed_body, message)
         errorPanel.visibility = View.VISIBLE
     }
@@ -222,15 +241,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun closePage() {
+        if (webViewDestroyed) return
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
+        webViewDestroyed = true
+        finish()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (::webView.isInitialized && !webViewDestroyed) webView.saveState(outState)
+        if (::webView.isInitialized && !webViewDestroyed) {
+            outState.putString(STATE_ORIGIN, origin)
+            webView.saveState(outState)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized && !webViewDestroyed) {
             webView.onResume()
+            // The page shows the name, so one that was changed in the list needs a fresh page.
+            val name = computers.find(origin)?.name
+            if (pageName != null && name != pageName) webView.reload()
+            pageName = name
             // Back from the Tailscale app with the VPN up: the page that could not load gets another try.
             if (mainFrameFailed && Tailscale.vpnActive(this)) load(webView.url ?: "$origin/")
         }
@@ -252,13 +286,23 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "MoguriGateway"
         private const val EXTRA_START_URL = "dev.moguri.android.START_URL"
+        private const val STATE_ORIGIN = "dev.moguri.android.ORIGIN"
         private const val REQUEST_NOTIFICATIONS = 1
         private const val VPN_WAIT_ATTEMPTS = 10
         private const val VPN_WAIT_STEP_MS = 500L
 
+        private var open = WeakReference<MainActivity>(null)
+
+        /** Closes the screen of a computer that is being removed. */
+        fun close(origin: String) {
+            open.get()?.takeIf { it.origin == origin }?.closePage()
+        }
+
         fun open(context: Context, startUrl: String): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_START_URL, startUrl)
+                // Only so that two notifications never share one pending intent.
+                .setData(Uri.parse(startUrl))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }

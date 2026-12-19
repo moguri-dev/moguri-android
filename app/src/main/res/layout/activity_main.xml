@@ -21,9 +21,9 @@
         android:visibility="gone">
 
         <TextView
+            android:id="@+id/error_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/load_failed_title"
             android:textAppearance="@android:style/TextAppearance.Material.Title"
             android:textColor="@color/moguri_text" />
 

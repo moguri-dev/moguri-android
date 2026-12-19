@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,7 @@ class AppUpdater(private val activity: Activity) {
 
     fun checkDaily() {
         executor.execute(::discardLeftovers)
+        if (AppUpdate.managedByObtainium(installer())) return
         val now = System.currentTimeMillis()
         if (now - preferences.getLong(KEY_CHECKED, 0L) in 0 until DAY_MS) return
         executor.execute {
@@ -42,6 +44,13 @@ class AppUpdater(private val activity: Activity) {
             preferences.edit().putLong(KEY_CHECKED, now).apply()
             if (AppUpdate.newer(release.version, BuildConfig.VERSION_NAME)) main.post { offer(release) }
         }
+    }
+
+    private fun installer(): String? = try {
+        activity.packageManager.getInstallSourceInfo(activity.packageName).installingPackageName
+    } catch (error: PackageManager.NameNotFoundException) {
+        Log.w(TAG, "Could not see what installed this app.", error)
+        null
     }
 
     private fun latest(): AppRelease? = try {

@@ -53,4 +53,11 @@ class AppUpdateTest {
         assertNull(AppUpdate.expectedSha256("$sum  ./moguri-1.2.4.apk", "moguri-1.2.3.apk"))
         assertNull(AppUpdate.expectedSha256("short  ./moguri-1.2.3.apk", "moguri-1.2.3.apk"))
     }
+
+    @Test
+    fun `only Obtainium as the installer turns the update prompt off`() {
+        assertTrue(AppUpdate.managedByObtainium("dev.imranr.obtainium"))
+        assertTrue(AppUpdate.managedByObtainium("dev.imranr.obtainium.fdroid"))
+        for (installer in listOf(null, "dev.moguri.android", "com.google.android.packageinstaller", "dev.imranr.obtainium.other")) assertFalse(AppUpdate.managedByObtainium(installer))
+    }
 }
