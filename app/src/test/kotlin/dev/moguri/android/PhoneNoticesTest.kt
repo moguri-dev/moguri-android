@@ -65,6 +65,10 @@ class PhoneNoticesTest {
         assertNotEquals(PhoneNotices.tag("https://home.ts.net", "a"), PhoneNotices.tag("https://work.ts.net", "a"))
         // Removing a computer clears the tags that start with its own: a port must not make one computer's a prefix of another's.
         assertFalse(PhoneNotices.tag("https://home.ts.net:8443", "a").startsWith(PhoneNotices.tag("https://home.ts.net", "")))
+        // A removed computer's notifications are found by the computer in their tag, also when an ID has a # of its own.
+        assertEquals("https://home.ts.net:8443", PhoneNotices.originOf(PhoneNotices.tag("https://home.ts.net:8443", "a#b")))
+        assertEquals("https://home.ts.net", PhoneNotices.originOf("https://home.ts.net"))
+        assertNull(PhoneNotices.originOf(null))
     }
 
     @Test

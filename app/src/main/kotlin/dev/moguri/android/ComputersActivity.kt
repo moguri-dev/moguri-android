@@ -24,6 +24,7 @@ class ComputersActivity : ComponentActivity() {
         setContentView(R.layout.activity_computers)
         findViewById<View>(R.id.root).padForSystemBars()
         findViewById<Button>(R.id.add).setOnClickListener { startActivity(Intent(this, SetupActivity::class.java)) }
+        findViewById<Button>(R.id.about).setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
     }
 
     override fun onResume() {
@@ -60,6 +61,7 @@ class ComputersActivity : ComponentActivity() {
             row.findViewById<Button>(R.id.remove).apply { contentDescription = getString(R.string.computers_remove_label, computer.name) }.setOnClickListener { remove(computer) }
             list.addView(row)
         }
+        findViewById<View>(R.id.delivery).visibility = if (notifications.links().isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun rename(computer: Computer) {
@@ -73,7 +75,6 @@ class ComputersActivity : ComponentActivity() {
             .setPositiveButton(R.string.computers_save) { _, _ ->
                 computers.put(computer.origin, input.text.toString())
                 show()
-                NotificationService.sync(this)
             }
             .setNegativeButton(R.string.cancel, null).show()
     }
@@ -84,7 +85,7 @@ class ComputersActivity : ComponentActivity() {
                 // First, so that the open page cannot write its pairing back.
                 MainActivity.close(computer.origin)
                 NotificationStore(this).disable(computer.origin)
-                NotificationService.sync(this)
+                notificationSync.sync()
                 eraser?.close()
                 eraser = SiteEraser(this, computer.origin) { erased ->
                     // Kept in the list when its pairing could not be deleted, so the person can try again.

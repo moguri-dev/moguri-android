@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var mainFrameFailed = false
     private var webViewDestroyed = false
     private var tailscaleDialog: AlertDialog? = null
+    private var deliveryDialog: AlertDialog? = null
     private var updater: AppUpdater? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -78,8 +79,6 @@ class MainActivity : ComponentActivity() {
         if (saved == null || webView.restoreState(saved) == null) load(startUrl)
         if (savedInstanceState == null) offerTailscale()
         updater = AppUpdater(this).also(AppUpdater::checkDaily)
-        // The system may have stopped the connection while the app was away; opening the app is allowed to start it again.
-        NotificationService.sync(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -126,23 +125,34 @@ class MainActivity : ComponentActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setSupportMultipleWindows(false)
             setGeolocationEnabled(false)
-            userAgentString = "$userAgentString MoguriAndroid/${BuildConfig.VERSION_NAME}"
+            // The web client reads this token: docs/web-client-contract.md.
+            userAgentString = AppInfo.userAgent(userAgentString, BuildConfig.VERSION_NAME)
         }
         webView.webViewClient = GatewayClient()
         // Reachable only from the paired gateway's own pages: every other origin is refused before it loads.
-        webView.addJavascriptInterface(NotificationBridge(origin, NotificationStore(this), computers, ::notificationsChanged, ::openComputers), NotificationBridge.NAME)
+        val bridge = NotificationBridge(origin, NotificationStore(this), computers, AppInfo.of(this), ::notificationsChanged, ::openComputers, ::openAbout)
+        webView.addJavascriptInterface(bridge, NotificationBridge.NAME)
     }
 
     /** Called on a WebView thread when the page's computer name is tapped. */
     private fun openComputers() = runOnUiThread { startActivity(Intent(this, ComputersActivity::class.java)) }
 
-    /** Called on a WebView thread when the page's notification switch changes. */
-    private fun notificationsChanged(enabled: Boolean) {
+    /** Called on a WebView thread when the page asks for the app's own About screen. */
+    private fun openAbout() = runOnUiThread { startActivity(Intent(this, AboutActivity::class.java)) }
+
+    /** Called on a WebView thread when the page's notification switch changes, and each time a page with the switch on loads. */
+    private fun notificationsChanged(enabled: Boolean, turnedOn: Boolean) {
         runOnUiThread {
+            notificationSync.sync()
+            if (isFinishing || isDestroyed) return@runOnUiThread
             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
             }
-            NotificationService.sync(this)
+            // The page's switch cannot say how late a notification can be once the app is closed, so the app does.
+            if (turnedOn) {
+                deliveryDialog?.dismiss()
+                deliveryDialog = AlertDialog.Builder(this).setTitle(R.string.notify_delivery_title).setMessage(R.string.notify_delivery_body).setPositiveButton(android.R.string.ok, null).show()
+            }
         }
     }
 
@@ -278,6 +288,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         tailscaleDialog?.dismiss()
+        deliveryDialog?.dismiss()
         updater?.close()
         if (::webView.isInitialized && !webViewDestroyed) webView.destroy()
         super.onDestroy()

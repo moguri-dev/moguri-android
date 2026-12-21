@@ -24,14 +24,22 @@ class ComputerStore(context: Context) {
 
     fun remove(origin: String) {
         val left = all().filter { it.origin != origin }
-        if (preferences.getString(KEY_CURRENT, null) == origin) preferences.edit().remove(KEY_CURRENT).apply()
+        val editor = preferences.edit().remove(KEY_PROTOCOL + origin)
+        if (preferences.getString(KEY_CURRENT, null) == origin) editor.remove(KEY_CURRENT)
+        editor.apply()
         save(left)
     }
+
+    /** The phone gateway protocol version the computer's own page last reported, or null before it did. Shown in About. */
+    fun protocolVersion(origin: String): Int? = preferences.getInt(KEY_PROTOCOL + origin, 0).takeIf { it > 0 }
+
+    fun protocolVersion(origin: String, version: Int) = preferences.edit().putInt(KEY_PROTOCOL + origin, version).apply()
 
     private fun save(computers: List<Computer>) = preferences.edit().putString(KEY_COMPUTERS, Computers.encode(computers)).apply()
 
     private companion object {
         const val KEY_CURRENT = "origin"
         const val KEY_COMPUTERS = "computers"
+        const val KEY_PROTOCOL = "protocol:"
     }
 }

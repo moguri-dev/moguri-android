@@ -156,7 +156,7 @@ class AppUpdater(private val activity: Activity) {
     }
 
     private fun request(url: String, accept: String): Request =
-        Request.Builder().url(url).header("Accept", accept).header("User-Agent", "MoguriAndroid/${BuildConfig.VERSION_NAME}").build()
+        Request.Builder().url(url).header("Accept", accept).header("User-Agent", AppInfo.userAgentToken(BuildConfig.VERSION_NAME)).build()
 
     private fun text(url: String, accept: String): String? =
         client.newCall(request(url, accept)).execute().use { response ->
