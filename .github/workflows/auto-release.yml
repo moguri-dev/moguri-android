@@ -1,20 +1,23 @@
 name: Auto release
-# A merge to main whose gradle.properties moguriVersion has no vX.Y.Z tag yet is tagged, and the Release workflow
-# builds and publishes the signed APK. Version bumps still go through a reviewed pull request.
+# Every merge to main ships a signed APK. A moguriVersion without a tag is released as it is; any other merge gets a patch
+# bump pull request that this workflow merges and tags. See docs/releasing.md.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions: {}
 concurrency:
   group: auto-release
   cancel-in-progress: false
 jobs:
-  tag:
-    name: Tag an untagged version
+  release:
+    name: Tag or bump
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      pull-requests: write
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -22,20 +25,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Tag and dispatch the Release workflow
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^moguriVersion=//p' gradle.properties)"
-          tag="v$version"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::gradle.properties moguriVersion \"$version\" must look like 1.2.3."; exit 1; }
-          git fetch --quiet --tags origin
-          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            echo "$tag already exists; nothing to release."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" "$GITHUB_SHA" -m "Release $version"
-          git push --quiet origin "refs/tags/$tag"
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
-          echo "Tagged $tag at ${GITHUB_SHA::12} and dispatched the Release workflow."
+      - run: scripts/auto-release.sh

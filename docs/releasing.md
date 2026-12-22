@@ -1,6 +1,6 @@
 # Releasing
 
-The app version is `moguriVersion` in `gradle.properties`. When a merge to `main` carries a version that has no `vX.Y.Z` tag yet, `.github/workflows/auto-release.yml` tags it and starts `.github/workflows/release.yml`, which builds, signs and publishes the APK. The version sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every release must be higher than the last one.
+The app version is `moguriVersion` in `gradle.properties`. Every merge to `main` runs `.github/workflows/auto-release.yml`, which tags a version and starts `.github/workflows/release.yml`, which builds, signs and publishes the APK. The version sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every release must be higher than the last one.
 
 ## One-time: signing key
 
@@ -25,7 +25,14 @@ The workflow fails with the names of any missing secrets. The keystore is writte
 
 ## Each release
 
-Bump `moguriVersion` in a pull request and merge it. Nothing else is needed: a merge that does not change the version releases nothing. Pushing a `vX.Y.Z` tag by hand still works and releases that tag.
+Merge a pull request. Nothing else is needed:
+
+- **`moguriVersion` has no `vX.Y.Z` tag yet:** that version is tagged and released as it is. Set it in your pull request for a minor or major release.
+- **The version is already released:** the workflow opens a `release: X.Y.Z` pull request with the next patch version, merges it and tags it.
+
+Merges made while a release is being prepared can ship together in one version. If the workflow fails before it tags, run it again: `gh workflow run auto-release.yml`. If the tag exists but its release failed, run `gh workflow run release.yml --ref vX.Y.Z`. Pushing a `vX.Y.Z` tag by hand still works and releases that tag.
+
+The bump needs **Allow GitHub Actions to create and approve pull requests** (Settings → Actions → General) and a `main` ruleset that requires no approving review.
 
 The workflow runs the unit tests, builds the signed release APK, checks it with `apksigner verify`, and publishes a GitHub release with `moguri-X.Y.Z.apk` and `SHA256SUMS`.
 
