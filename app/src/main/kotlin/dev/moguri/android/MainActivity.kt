@@ -51,6 +51,10 @@ class MainActivity : ComponentActivity() {
     private var tailscaleDialog: AlertDialog? = null
     private var deliveryDialog: AlertDialog? = null
     private var updater: AppUpdater? = null
+    private val identity = GatewayIdentity()
+
+    /** The address still to be shown, kept with its fragment while the computer does not answer as Moguri. */
+    private var wantedUrl: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val fileRequests = FileChooserRequests<Uri>()
     private var fileRequestMultiple = false
@@ -72,7 +76,7 @@ class MainActivity : ComponentActivity() {
         findViewById<View>(R.id.root).padForSystemBars()
         webView = findViewById(R.id.web_view)
         errorPanel = findViewById(R.id.error_panel)
-        findViewById<View>(R.id.retry).setOnClickListener { load(webView.url ?: "$origin/") }
+        findViewById<View>(R.id.retry).setOnClickListener { load(currentUrl()) }
         findViewById<View>(R.id.change_gateway).setOnClickListener {
             startActivity(Intent(this, ComputersActivity::class.java))
         }
@@ -84,7 +88,7 @@ class MainActivity : ComponentActivity() {
         })
 
         val saved = savedInstanceState?.takeIf { it.getString(STATE_ORIGIN) == origin }
-        if (saved == null || webView.restoreState(saved) == null) load(startUrl)
+        if (saved == null) load(startUrl) else whenMoguri(startUrl) { if (webView.restoreState(saved) == null) webView.loadUrl(startUrl) }
         if (savedInstanceState == null) offerTailscale()
         updater = AppUpdater(this).also(AppUpdater::checkDaily)
     }
@@ -191,7 +195,7 @@ class MainActivity : ComponentActivity() {
     private fun awaitVpn(attempts: Int) {
         if (isFinishing || isDestroyed) return
         if (Tailscale.vpnActive(this)) {
-            load(webView.url ?: "$origin/")
+            load(currentUrl())
             return
         }
         if (attempts <= 0) {
@@ -201,10 +205,24 @@ class MainActivity : ComponentActivity() {
         handler.postDelayed({ awaitVpn(attempts - 1) }, VPN_WAIT_STEP_MS)
     }
 
-    private fun load(url: String) {
-        mainFrameFailed = false
-        errorPanel.visibility = View.GONE
-        webView.loadUrl(url)
+    private fun currentUrl(): String = wantedUrl ?: webView.url ?: "$origin/"
+
+    private fun load(url: String) = whenMoguri(url) { webView.loadUrl(url) }
+
+    /** Runs [show] only when no other app answers at the computer's address. */
+    private fun whenMoguri(url: String, show: () -> Unit) {
+        wantedUrl = url
+        identity.check(origin) { verdict ->
+            when (verdict) {
+                GatewayIdentity.Verdict.OTHER_APP -> showError(getString(R.string.load_failed_other_app))
+                GatewayIdentity.Verdict.NOT_RUNNING -> showError(getString(R.string.load_failed_not_running))
+                GatewayIdentity.Verdict.MOGURI, GatewayIdentity.Verdict.UNREACHABLE -> {
+                    mainFrameFailed = false
+                    errorPanel.visibility = View.GONE
+                    show()
+                }
+            }
+        }
     }
 
     private fun showError(message: CharSequence) {
@@ -294,7 +312,9 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            if (!mainFrameFailed) errorPanel.visibility = View.GONE
+            if (mainFrameFailed) return
+            wantedUrl = null
+            errorPanel.visibility = View.GONE
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -303,6 +323,7 @@ class MainActivity : ComponentActivity() {
             (view.parent as? ViewGroup)?.removeView(view)
             view.destroy()
             webViewDestroyed = true
+            identity.cancel()
             recreate()
             return true
         }
@@ -310,6 +331,7 @@ class MainActivity : ComponentActivity() {
 
     private fun closePage() {
         if (webViewDestroyed) return
+        identity.cancel()
         fileRequests.finish(null)
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
@@ -331,10 +353,10 @@ class MainActivity : ComponentActivity() {
             webView.onResume()
             // The page shows the name, so one that was changed in the list needs a fresh page.
             val name = computers.find(origin)?.name
-            if (pageName != null && name != pageName) webView.reload()
+            if (pageName != null && name != pageName) whenMoguri(currentUrl()) { webView.reload() }
             pageName = name
             // Back from the Tailscale app with the VPN up: the page that could not load gets another try.
-            if (mainFrameFailed && Tailscale.vpnActive(this)) load(webView.url ?: "$origin/")
+            if (mainFrameFailed && Tailscale.vpnActive(this)) load(currentUrl())
         }
     }
 
@@ -345,6 +367,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        identity.cancel()
         tailscaleDialog?.dismiss()
         deliveryDialog?.dismiss()
         updater?.close()

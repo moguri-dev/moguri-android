@@ -21,6 +21,7 @@ The app is a thin native shell around the [Moguri mobile client](https://github.
 - **Attachments:** the client's **Photo** and **File** buttons open the phone's own file picker, so you can add pictures and files to a message as on the desktop. The app asks for no storage or camera permission: it only gets the files you pick. To send a new photo, take it with your camera app first and then pick it.
 - **Terminal and agent commands** from the client: open a session's terminal, run commands and read their output, once **Phone terminals** is on in Moguri on your computer.
 - Opens `https://*.ts.net` links, such as `https://my-mac.example.ts.net/#pair=ABCD-2345`, and pre-fills the pairing code. A link to a computer you added opens that computer; any other address asks you to confirm before it is added.
+- Checks that Moguri itself answers before it opens a page. When Moguri is closed or removed and another app answers at the same address, the app says so and opens nothing.
 - Links to other sites open in your browser. Certificate errors are always refused.
 - Long-press the app icon, then **Computers**, to switch, add, rename or remove one.
 - **About**, at the bottom of **Computers**: the app's version and build, your Android and WebView versions, and what the app knows about the open computer. **Copy details** puts it all on the clipboard for a bug report. See [About](#about).
