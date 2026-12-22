@@ -64,6 +64,9 @@ object PhoneNotices {
     /** The Android tag of a notification. Two computers can use the same ID, so the computer is part of it. */
     fun tag(origin: String, id: String): String = "$origin#$id"
 
+    /** The computer a notification's tag belongs to. An origin has no `#`, so a tag without one is the computer itself. */
+    fun originOf(tag: String?): String? = tag?.substringBefore('#')
+
     /** Seconds to wait before reconnect [attempt] (1-based). A refused credential waits the longest: only the app can fix it. */
     fun retryDelaySeconds(attempt: Int, refused: Boolean): Long =
         if (refused) MAX_DELAY_SECONDS else minOf(MAX_DELAY_SECONDS, 2L shl minOf(attempt.coerceAtLeast(1) - 1, 8))

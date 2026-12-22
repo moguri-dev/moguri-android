@@ -17,26 +17,43 @@ The app is a thin native shell around the [Moguri mobile client](https://github.
 - First run asks for your computer's tailnet address (for example `my-mac.example.ts.net`) and remembers it.
 - **Several computers**, such as home and work: each with its own pairing and notifications. See [Several computers](#several-computers).
 - Shows the mobile client full screen: Inbox, sessions with search, filters and sorting, chat, Stop, questions, one-off approvals, and the session panes (terminal, agent commands, changes, files, plan, pull request and more). See the client's [threat model](https://github.com/moguri-dev/moguri-mobile-client/blob/main/docs/threat-model.md) for what a paired phone can and cannot do.
-- **Notifications** when a session needs your input or approval, finished, failed or stopped. Turn on **Phone notifications** in Moguri on your computer, then tap **Turn on notifications** in the app. Tapping one opens its session.
+- **Notifications** when a session needs your input or approval, finished, failed or stopped. Turn on **Phone notifications** in Moguri on your computer, then tap **Turn on notifications** in the app. Tapping one opens its session. Nothing stays in the notification shade in between: see [Notifications](#notifications) for when they arrive.
+- **Attachments:** the client's **Photo** and **File** buttons open the phone's own file picker, so you can add pictures and files to a message as on the desktop. The app asks for no storage or camera permission: it only gets the files you pick. To send a new photo, take it with your camera app first and then pick it.
 - **Terminal and agent commands** from the client: open a session's terminal, run commands and read their output, once **Phone terminals** is on in Moguri on your computer.
 - Opens `https://*.ts.net` links, such as `https://my-mac.example.ts.net/#pair=ABCD-2345`, and pre-fills the pairing code. A link to a computer you added opens that computer; any other address asks you to confirm before it is added.
 - Links to other sites open in your browser. Certificate errors are always refused.
 - Long-press the app icon, then **Computers**, to switch, add, rename or remove one.
+- **About**, at the bottom of **Computers**: the app's version and build, your Android and WebView versions, and what the app knows about the open computer. **Copy details** puts it all on the clipboard for a bug report. See [About](#about).
 - Nothing is backed up or transferred to a new phone: pair again after a reinstall.
 
 Requires Android 11 (API 30) or newer and the [Tailscale app](https://tailscale.com/download/android) signed in to the same tailnet as your computer.
 
 ## Notifications
 
-A WebView has no Web Push, and this app uses no push service at all. While notifications are on, the app keeps one connection to your computer's gateway over your tailnet and Android shows an ongoing "Moguri notifications" entry for it (you can hide that channel in Android settings; the session notifications are a separate channel).
+A WebView has no Web Push, and this app uses no push service at all: the phone only ever talks to your own computer, over your tailnet. It also shows no permanent "connected" notification. Android only lets an app hold a connection in the background while it shows one, so the app does this instead:
+
+| When | How notifications arrive |
+| --- | --- |
+| Moguri is on screen | At once, over a connection to each computer that has notifications on. |
+| Moguri is closed or in the background | The phone asks each computer what it missed: about 1, 3 and 8 minutes after you leave the app, then about every 10 to 15 minutes. |
+| The phone lies still for a long time (Doze), battery saver is on, or you have not opened Moguri for days | Android holds the checks back. A notification can be an hour or more late, and for an app you no longer use Android allows about one check a day. |
+| You force-stopped Moguri, or restricted its background use in Android settings | Nothing arrives until you open Moguri again. |
+
+Android picks the exact moment of each check, so the times above are typical, not promised. Opening the app always brings everything in at once. Setting the app's battery use to **Unrestricted** in Android's app settings can make the checks more timely. The app tells you the same when you turn notifications on. [docs/notifications.md](docs/notifications.md) explains the design and the Android rules behind it.
 
 **What one shows.** By default a fixed sentence, such as "A session finished.". When **Include session title and message preview in OS banners** is on in the notification settings of Moguri on your computer, the title is the session's name and the text is the start of the response. They come straight from your computer over your tailnet. On a locked screen that hides sensitive content, Android shows the fixed sentence instead.
 
-**What is not lost.** The app remembers the last event it handled. After a reconnect, a restart of the phone or an app update it asks your computer for what it missed: at most 50 notifications, none older than a day. One that was answered or read elsewhere disappears from the phone. The same event is never shown twice as two notifications.
+**What is not lost.** The app remembers the last event it handled. Each check, and each time you open the app, it asks your computer for what it missed: at most 50 notifications, none older than a day. One that was answered or read elsewhere disappears from the phone at the next check. The same event is never shown twice as two notifications.
 
-**Reconnecting.** The app tries again by itself when your computer or tailnet was away, waiting up to five minutes between tries, and at once when the network is back. Android lets a sleeping phone do this only now and then, so a notification can be some minutes late. If you force-stop the app, Android keeps everything in it off until you open it again.
+**When a computer is away.** A check that cannot reach your computer or tailnet just waits for the next one. While the app is on screen it tries again by itself, waiting up to five minutes between tries, and at once when the network is back.
 
-To hold a connection the app stores the paired device token in its private storage, which is not backed up. Turning notifications off in the client deletes it and stops the connection.
+**When a computer refuses the phone**, for example after you unpaired it, you get one ordinary notification saying so. Opening that computer in the app reconnects it or shows why it cannot.
+
+**Updates of the app** are offered when you open it, as before; they are not notifications.
+
+To ask your computer the app stores the paired device token in its private storage, which is not backed up. Turning notifications off in the client deletes it and stops the checks.
+
+Coming from 0.3.0 or older, the "Moguri notifications" entry and its "Connection" channel disappear the first time the new version runs. Your settings for the "Sessions" channel stay.
 
 ## Several computers
 
@@ -45,13 +62,25 @@ Tap the computer's name at the top of the client, or long-press the app icon and
 - address and name. The name is only on this phone; without one the app uses the first part of the address;
 - pairing. Pair the phone once in Moguri on each computer;
 - storage. Every computer is a different `https` origin, so the WebView keeps its token, cache and service worker apart from the others. Two gateways on one computer need different ports;
-- notification connection. With more than one computer, each notification carries the computer's name, and tapping it opens that computer.
+- notifications. With more than one computer, each notification carries the computer's name, and tapping it opens that computer.
 
 The phone has to reach all of them over the tailnet it is signed in to at that moment. For computers in different tailnets, share one into the other tailnet or switch accounts in the Tailscale app: while you are in one tailnet, notifications from the other wait.
 
 **Remove** deletes the computer's token, cache and notifications from the phone, also while that computer is off. It cannot tell the computer: click **Unpair** there too.
 
 Coming from a version with one address, that address is already in the list and stays paired.
+
+## About
+
+Open **Computers** (tap the computer's name at the top of the client, or long-press the app icon) and tap **About**. It shows:
+
+- the app: version name and version code, build type, package name, and the `MoguriAndroid/<version>` token it adds to its user agent;
+- the phone: Android version and API level, model, and the WebView package and version, which is what actually runs the client;
+- the open computer: its name and address, the phone gateway protocol version its client last reported, and whether its notifications are on, with the time and result of the last contact.
+
+**Copy details** copies all of it as plain text. It contains your computer's tailnet address and name but never a token or pairing code. Read it before you paste it somewhere public.
+
+What the client itself can read from the app is in [docs/web-client-contract.md](docs/web-client-contract.md).
 
 ## Setup
 
@@ -93,8 +122,9 @@ Needs JDK 17 or newer (CI uses 21) and the Android SDK (Android Studio, or `ANDR
 
 Layout:
 
-- `app/src/main/kotlin/dev/moguri/android/MainActivity.kt`: the WebView, navigation rules, error screen.
-- `NotificationService.kt`: the foreground service and the notifications. `GatewayConnection.kt`: one computer's connection, its position and its retries. `NotificationBridge.kt`: `window.MoguriAndroid`, the calls the client makes. `PhoneNotices.kt`: the socket's wire format (unit tested). `NotificationStore.kt`: what each connection needs. `BootReceiver.kt`: restart after boot.
+- `app/src/main/kotlin/dev/moguri/android/MainActivity.kt`: the WebView, navigation rules, error screen, and the file picker for the page's file inputs. `FileChooser.kt`: the picker's rules (unit tested).
+- `NotificationSync.kt`: when to hold connections and when to check ([docs/notifications.md](docs/notifications.md)). `BackgroundChecks.kt`: the alarm and the jobs Android runs the checks with. `CheckRules.kt`: their timing and rules (unit tested). `Notifier.kt`: the Android notifications. `GatewayConnection.kt`: one computer's connection, its position and its retries. `NotificationBridge.kt`: `window.MoguriAndroid`, the calls the client makes ([docs/web-client-contract.md](docs/web-client-contract.md)). `PhoneNotices.kt`: the socket's wire format (unit tested). `NotificationStore.kt`: what each connection needs. `BootReceiver.kt`: schedules the checks again after boot or an update. `MoguriApp.kt`: knows whether the app is on screen.
+- `AboutActivity.kt`: the About screen. `AppInfo.kt`: its content and the user agent token (unit tested).
 - `ComputersActivity.kt`: the list of computers. `SetupActivity.kt`: adding one. `Computers.kt`: the list's stored form and names (unit tested). `ComputerStore.kt`: where it is kept. `SiteEraser.kt`: deletes a removed computer's WebView data. `GatewayUrl.kt`: address parsing and origin checks (unit tested).
 - `AppUpdater.kt` and `UpdateReceiver.kt`: the update prompt and install. `AppUpdate.kt`: reading the release (unit tested).
 

@@ -22,7 +22,10 @@ object NotificationLinks {
     }
 }
 
-/** One link and one read position per computer, each under its own key, so that no computer's change can touch another's. */
+/**
+ * One link and one read position per computer, each under its own key, so that no computer's change can touch another's. Also where
+ * the background checks keep their place between two runs of the app's process.
+ */
 class NotificationStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("notifications", Context.MODE_PRIVATE)
 
@@ -39,12 +42,14 @@ class NotificationStore(context: Context) {
         // A new pairing may be another profile or a new installation, whose events are counted from elsewhere.
         val previous = link(link.origin)
         if (previous?.token != link.token || previous.profileId != link.profileId) editor.remove(AFTER + link.origin)
+        // A changed link, such as a newer protocol after the computer updated, gets a fresh chance before the next alert.
+        if (previous != link) editor.remove(REFUSED + link.origin)
         editor.apply()
     }
 
     /** Forgets the credential too: a computer with notifications off leaves no token outside the WebView. */
     fun disable(origin: String) {
-        preferences.edit().remove(LINK + origin).remove(AFTER + origin).apply()
+        preferences.edit().remove(LINK + origin).remove(AFTER + origin).remove(REFUSED + origin).remove(CONTACT + origin).apply()
     }
 
     /** The last event this phone handled, or 0 to start from now. */
@@ -54,6 +59,30 @@ class NotificationStore(context: Context) {
     fun handled(link: NotificationLink, seq: Long) {
         if (link(link.origin) == link) preferences.edit().putLong(AFTER + link.origin, seq).apply()
     }
+
+    /** Whether the person was already told that this computer refuses the phone. */
+    fun refusalShown(origin: String): Boolean = preferences.getBoolean(REFUSED + origin, false)
+
+    fun refusalShown(origin: String, shown: Boolean) {
+        if (shown) preferences.edit().putBoolean(REFUSED + origin, true).apply() else preferences.edit().remove(REFUSED + origin).apply()
+    }
+
+    fun contact(origin: String): Contact? = preferences.getString(CONTACT + origin, null)?.let(Contacts::decode)
+
+    /** Ignored once the link is gone or replaced, like [handled]. */
+    fun contacted(link: NotificationLink, contact: Contact) {
+        if (link(link.origin) == link) preferences.edit().putString(CONTACT + link.origin, Contacts.encode(contact)).apply()
+    }
+
+    /** How many background checks were scheduled since the app left the screen: see [CheckRules.delayMs]. */
+    var checkStep: Int
+        get() = preferences.getInt(CHECK_STEP, 0)
+        set(value) = preferences.edit().putInt(CHECK_STEP, value).apply()
+
+    /** When the last background check ended, on the wall clock. */
+    var checkedAt: Long
+        get() = preferences.getLong(CHECKED_AT, 0)
+        set(value) = preferences.edit().putLong(CHECKED_AT, value).apply()
 
     /** Earlier versions kept one link in separate keys. It becomes that computer's link, without pairing again. */
     private fun migrate() {
@@ -73,6 +102,10 @@ class NotificationStore(context: Context) {
     private companion object {
         const val LINK = "link:"
         const val AFTER = "after:"
+        const val REFUSED = "refused:"
+        const val CONTACT = "contact:"
+        const val CHECK_STEP = "checkStep"
+        const val CHECKED_AT = "checkedAt"
         const val LEGACY_ENABLED = "enabled"
     }
 }

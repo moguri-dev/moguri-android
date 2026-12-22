@@ -26,6 +26,15 @@
             android:layout_marginTop="16dp"
             android:orientation="vertical" />
 
+        <TextView
+            android:id="@+id/delivery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/notify_delivery_body"
+            android:textColor="@color/moguri_muted"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/add"
             android:layout_width="match_parent"
@@ -33,5 +42,13 @@
             android:layout_marginTop="16dp"
             android:minHeight="48dp"
             android:text="@string/computers_add" />
+
+        <Button
+            android:id="@+id/about"
+            style="@android:style/Widget.Material.Button.Borderless.Colored"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/about_title" />
     </LinearLayout>
 </ScrollView>

@@ -2,15 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Only to see whether a VPN is up, so the app can offer to connect Tailscale. -->
+    <!-- To see whether a VPN is up, so the app can offer to connect Tailscale, and for notification checks that wait for a network. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only used once the person turns notifications on in the client. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Schedules the notification checks again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Keeps a sleeping phone awake for the seconds a reconnect takes. -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Only for updating this app itself from its own GitHub releases, after the person agrees. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -29,6 +26,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:name=".MoguriApp"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Moguri">
@@ -66,15 +64,19 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Holds the private connection to the person's own computer that delivers session notifications. No push service is involved. -->
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false" />
+
+        <!-- While the app is closed, asks the person's own computer for missed session notifications. No push service and no foreground service is involved. -->
         <service
-            android:name=".NotificationService"
+            android:name=".CheckJobService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps a connection to the user's own computer over their private network to deliver session notifications, without a push service." />
-        </service>
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".CheckReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".UpdateReceiver"

@@ -1,7 +1,6 @@
 package dev.moguri.android
 
 import android.os.Handler
-import android.os.SystemClock
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -12,7 +11,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * One computer's notification connection. It asks for what it missed since the last event it handled and remembers its position, so
- * nothing is lost while the phone sleeps or the computer is away. Everything except the socket callbacks runs on [handler]'s thread.
+ * nothing is lost while the app is closed or the computer is away. A [persistent] one stays open and reconnects by itself, for as
+ * long as the app is on screen; the other kind is a background check that asks once. Everything except the socket callbacks runs on
+ * [handler]'s thread.
  */
 class GatewayConnection(
     val link: NotificationLink,
@@ -20,23 +21,18 @@ class GatewayConnection(
     private val handler: Handler,
     private val store: NotificationStore,
     private val listener: Listener,
+    private val persistent: Boolean,
 ) {
     enum class State { CONNECTING, CONNECTED, WAITING, REFUSED }
     interface Listener {
         fun onNotice(link: NotificationLink, notice: PhoneNotice)
         fun onDismiss(link: NotificationLink, ids: List<String>)
-        fun onStateChanged()
+        fun onStateChanged(link: NotificationLink, state: State)
     }
 
     var state = State.CONNECTING
         private set
 
-    /**
-     * When to connect anew, on the elapsed-time clock, or null while connecting. Connected ones do it now and then too: a sleeping
-     * phone does not send pings, so it cannot notice a connection that died silently.
-     */
-    var dueAt: Long? = null
-        private set
     private var socket: WebSocket? = null
     private var attempt = 0
     private var generation = 0
@@ -49,7 +45,6 @@ class GatewayConnection(
     fun connect() {
         handler.removeCallbacks(reconnect)
         socket?.cancel()
-        dueAt = null
         caughtUp = false
         val mine = ++generation
         val url = PhoneNotices.socketUrl(link.origin)
@@ -84,13 +79,10 @@ class GatewayConnection(
         })
     }
 
-    /** The network is back, or an alarm woke the phone: do not wait for the rest of the delay. */
-    fun retryNow(networkChanged: Boolean) {
-        val due = dueAt ?: return
-        when {
-            networkChanged && state == State.WAITING -> attempt = 0
-            due > SystemClock.elapsedRealtime() -> return
-        }
+    /** The network is back: do not wait for the rest of the delay. A refusal still waits, only the app can fix it. */
+    fun networkAvailable() {
+        if (!persistent || state != State.WAITING) return
+        attempt = 0
         connect()
     }
 
@@ -107,7 +99,6 @@ class GatewayConnection(
                 attempt = 0
                 caughtUp = true
                 shown.clear()
-                dueAt = SystemClock.elapsedRealtime() + RECHECK_MS
                 // Not the highest one seen: after a restored or new database the computer counts from a lower number.
                 store.handled(link, frame.seq)
                 change(State.CONNECTED)
@@ -132,19 +123,16 @@ class GatewayConnection(
     private fun retry(mine: Int, refused: Boolean) {
         if (mine != generation) return
         socket = null
-        val delay = TimeUnit.SECONDS.toMillis(PhoneNotices.retryDelaySeconds(++attempt, refused))
-        dueAt = SystemClock.elapsedRealtime() + delay
-        handler.postDelayed(reconnect, delay)
+        if (persistent) handler.postDelayed(reconnect, TimeUnit.SECONDS.toMillis(PhoneNotices.retryDelaySeconds(++attempt, refused)))
         change(if (refused) State.REFUSED else State.WAITING)
     }
 
     private fun change(next: State) {
         state = next
-        listener.onStateChanged()
+        listener.onStateChanged(link, next)
     }
 
     private companion object {
         const val TAG = "MoguriNotify"
-        const val RECHECK_MS = 15L * 60 * 1000
     }
 }
