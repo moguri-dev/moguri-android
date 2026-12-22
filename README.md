@@ -18,6 +18,7 @@ The app is a thin native shell around the [Moguri mobile client](https://github.
 - **Several computers**, such as home and work: each with its own pairing and notifications. See [Several computers](#several-computers).
 - Shows the mobile client full screen: Inbox, sessions with search, filters and sorting, chat, Stop, questions, one-off approvals, and the session panes (terminal, agent commands, changes, files, plan, pull request and more). See the client's [threat model](https://github.com/moguri-dev/moguri-mobile-client/blob/main/docs/threat-model.md) for what a paired phone can and cannot do.
 - **Notifications** when a session needs your input or approval, finished, failed or stopped. Turn on **Phone notifications** in Moguri on your computer, then tap **Turn on notifications** in the app. Tapping one opens its session. Nothing stays in the notification shade in between: see [Notifications](#notifications) for when they arrive.
+- **Attachments:** the client's **Photo** and **File** buttons open the phone's own file picker, so you can add pictures and files to a message as on the desktop. The app asks for no storage or camera permission: it only gets the files you pick. To send a new photo, take it with your camera app first and then pick it.
 - **Terminal and agent commands** from the client: open a session's terminal, run commands and read their output, once **Phone terminals** is on in Moguri on your computer.
 - Opens `https://*.ts.net` links, such as `https://my-mac.example.ts.net/#pair=ABCD-2345`, and pre-fills the pairing code. A link to a computer you added opens that computer; any other address asks you to confirm before it is added.
 - Links to other sites open in your browser. Certificate errors are always refused.
@@ -121,7 +122,7 @@ Needs JDK 17 or newer (CI uses 21) and the Android SDK (Android Studio, or `ANDR
 
 Layout:
 
-- `app/src/main/kotlin/dev/moguri/android/MainActivity.kt`: the WebView, navigation rules, error screen.
+- `app/src/main/kotlin/dev/moguri/android/MainActivity.kt`: the WebView, navigation rules, error screen, and the file picker for the page's file inputs. `FileChooser.kt`: the picker's rules (unit tested).
 - `NotificationSync.kt`: when to hold connections and when to check ([docs/notifications.md](docs/notifications.md)). `BackgroundChecks.kt`: the alarm and the jobs Android runs the checks with. `CheckRules.kt`: their timing and rules (unit tested). `Notifier.kt`: the Android notifications. `GatewayConnection.kt`: one computer's connection, its position and its retries. `NotificationBridge.kt`: `window.MoguriAndroid`, the calls the client makes ([docs/web-client-contract.md](docs/web-client-contract.md)). `PhoneNotices.kt`: the socket's wire format (unit tested). `NotificationStore.kt`: what each connection needs. `BootReceiver.kt`: schedules the checks again after boot or an update. `MoguriApp.kt`: knows whether the app is on screen.
 - `AboutActivity.kt`: the About screen. `AppInfo.kt`: its content and the user agent token (unit tested).
 - `ComputersActivity.kt`: the list of computers. `SetupActivity.kt`: adding one. `Computers.kt`: the list's stored form and names (unit tested). `ComputerStore.kt`: where it is kept. `SiteEraser.kt`: deletes a removed computer's WebView data. `GatewayUrl.kt`: address parsing and origin checks (unit tested).

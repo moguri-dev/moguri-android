@@ -21,12 +21,14 @@ class AppInfoTest {
     @Test
     fun `the page gets the app's own details and nothing about the phone's owner`() {
         val json = JSONObject(app.toJson())
-        assertEquals(setOf("versionName", "versionCode", "buildType", "packageName", "androidRelease", "sdkInt", "webView", "backgroundCheckMinutes"), json.keys().asSequence().toSet())
+        assertEquals(setOf("versionName", "versionCode", "buildType", "packageName", "androidRelease", "sdkInt", "webView", "backgroundCheckMinutes", "fileChooser"), json.keys().asSequence().toSet())
         assertEquals("1.2.3", json.getString("versionName"))
         assertEquals(1_002_003, json.getInt("versionCode"))
         assertEquals("release", json.getString("buildType"))
         assertEquals(37, json.getInt("sdkInt"))
         assertEquals(CheckRules.STEADY_MINUTES, json.getLong("backgroundCheckMinutes"))
+        // The page cannot find out by itself whether a tap on a file input opens a picker.
+        assertEquals(true, json.get("fileChooser"))
         assertTrue(JSONObject(app.copy(webView = null).toJson()).isNull("webView"))
     }
 

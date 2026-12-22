@@ -16,8 +16,11 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -27,6 +30,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import java.lang.ref.WeakReference
 
 /**
@@ -47,6 +52,9 @@ class MainActivity : ComponentActivity() {
     private var deliveryDialog: AlertDialog? = null
     private var updater: AppUpdater? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val fileRequests = FileChooserRequests<Uri>()
+    private var fileRequestMultiple = false
+    private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult(), ::filesPicked)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,6 +137,7 @@ class MainActivity : ComponentActivity() {
             userAgentString = AppInfo.userAgent(userAgentString, BuildConfig.VERSION_NAME)
         }
         webView.webViewClient = GatewayClient()
+        webView.webChromeClient = GatewayChrome()
         // Reachable only from the paired gateway's own pages: every other origin is refused before it loads.
         val bridge = NotificationBridge(origin, NotificationStore(this), computers, AppInfo.of(this), ::notificationsChanged, ::openComputers, ::openAbout)
         webView.addJavascriptInterface(bridge, NotificationBridge.NAME)
@@ -218,6 +227,53 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Opens the phone's own picker for a file input of the page. The picker needs no permission: it hands over only what the person
+     * picks. Returns false when it could not open.
+     */
+    private fun pickFiles(params: WebChromeClient.FileChooserParams): Boolean {
+        val intent = params.createIntent()
+        // Older WebViews leave out `multiple` and all but the first accepted type, or pass a file extension on as a type.
+        if (intent.action == Intent.ACTION_GET_CONTENT) {
+            val types = FileChooser.mimeTypes(params.acceptTypes.orEmpty().toList(), MimeTypeMap.getSingleton()::getMimeTypeFromExtension)
+            intent.type = types.singleOrNull() ?: "*/*"
+            if (types.size > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+            if (fileRequestMultiple) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        return try {
+            filePicker.launch(intent)
+            true
+        } catch (error: ActivityNotFoundException) {
+            Log.w(TAG, "No app can pick a file.", error)
+            Toast.makeText(this, R.string.no_file_picker, Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
+    private fun filesPicked(result: ActivityResult) {
+        val data = result.data
+        val clip = data?.clipData
+        val several = if (clip == null) emptyList() else (0 until clip.itemCount).map { clip.getItemAt(it).uri }
+        // Several files come as clip data, one as the intent's own address; anything else is left to the WebView's own reading.
+        val candidates = (several + data?.data).filterNotNull().ifEmpty { WebChromeClient.FileChooserParams.parseResult(result.resultCode, data).orEmpty().toList() }
+        fileRequests.finish(FileChooser.picked(result.resultCode == RESULT_OK, candidates, fileRequestMultiple, Uri::getScheme))
+    }
+
+    private inner class GatewayChrome : WebChromeClient() {
+        override fun onShowFileChooser(view: WebView, filePathCallback: ValueCallback<Array<Uri>>, fileChooserParams: FileChooserParams): Boolean {
+            // Answers a request that is still waiting first: the page can hold only one.
+            fileRequests.begin { uris -> filePathCallback.onReceiveValue(uris?.toTypedArray()) }
+            fileRequestMultiple = fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+            if (!FileChooser.allowed(view.url, origin)) {
+                Log.w(TAG, "Refused a file picker for a page that is not the gateway's.")
+                fileRequests.finish(null)
+            } else if (!pickFiles(fileChooserParams)) {
+                fileRequests.finish(null)
+            }
+            return true
+        }
+    }
+
     private inner class GatewayClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (GatewayUrl.originOf(request.url.toString()) == origin) return false
@@ -243,6 +299,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.e(TAG, "The WebView renderer stopped (crashed: ${detail.didCrash()}); restarting.")
+            fileRequests.finish(null)
             (view.parent as? ViewGroup)?.removeView(view)
             view.destroy()
             webViewDestroyed = true
@@ -253,6 +310,7 @@ class MainActivity : ComponentActivity() {
 
     private fun closePage() {
         if (webViewDestroyed) return
+        fileRequests.finish(null)
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
         webViewDestroyed = true
@@ -290,6 +348,8 @@ class MainActivity : ComponentActivity() {
         tailscaleDialog?.dismiss()
         deliveryDialog?.dismiss()
         updater?.close()
+        // The page must not be left waiting for a picker whose answer has nowhere to go.
+        fileRequests.finish(null)
         if (::webView.isInitialized && !webViewDestroyed) webView.destroy()
         super.onDestroy()
     }

@@ -28,7 +28,7 @@ Present only on pages of the gateway the WebView was opened for; every other ori
 | `disableNotifications(): void` | 0.2.0 | Deletes what `enableNotifications` stored for this computer and stops its notifications. |
 | `computerName(): string` | 0.3.0 | The name this phone uses for the page's computer, or `""`. |
 | `openComputers(): void` | 0.3.0 | Opens the app's list of computers. |
-| `appInfo(): string` | next release | A JSON object describing the app, see below. |
+| `appInfo(): string` | next release | A JSON object describing the app, see below. It also says whether file inputs open a picker. |
 | `reportProtocolVersion(protocolVersion: number): void` | next release | Tells the app which phone gateway protocol version the client speaks, so About can show it even when notifications are off. Ignored unless it is an integer from 1 to 1000000. Stored for the page's own computer only. Optional. |
 | `openAbout(): void` | next release | Opens the app's About screen. |
 
@@ -43,7 +43,8 @@ Present only on pages of the gateway the WebView was opened for; every other ori
   "androidRelease": "17",
   "sdkInt": 37,
   "webView": "com.google.android.webview 150.0.0.0",
-  "backgroundCheckMinutes": 10
+  "backgroundCheckMinutes": 10,
+  "fileChooser": true
 }
 ```
 
@@ -51,8 +52,21 @@ Present only on pages of the gateway the WebView was opened for; every other ori
 - `buildType` is `release` or `debug`.
 - `webView` is the WebView package and its version, or `null` when Android does not say.
 - `backgroundCheckMinutes` is how often the app asks the computer for missed notifications while it is not on screen, at best. Use it to word the client's notification settings honestly: see [notifications.md](notifications.md) for what can make it longer.
+- `fileChooser` is `true` when a file input opens the phone's picker, see [File inputs](#file-inputs). A shell without the field has no picker.
 - Later versions may add fields. They will not remove or retype these.
 - The phone's model and the list of other computers are not included.
+
+## File inputs
+
+Activating an `<input type="file">` opens the phone's own file picker, from the version that reports `"fileChooser": true` in `appInfo()`. Older versions set no `WebChromeClient`, so the tap did nothing and the page got no event.
+
+- `accept` and `multiple` are honored. `accept` may list MIME types (`image/png`, `image/*`) and file extensions (`.pdf`); without a usable entry the picker offers every file. With `multiple` the page gets every picked file, in the picker's order; without it, at most one.
+- Cancelling the picker gives the input no files, like in a browser. Every request is answered exactly once, so a later tap always opens a new picker. If the phone has no app that can pick a file, the request is answered with no files and the app says so.
+- Only the page of the computer the screen was opened for gets a picker. A request while the main frame shows any other origin is answered with no files.
+- The page only ever receives `content:` addresses that the picker granted. Anything else a picker app returns is dropped.
+- The app declares no storage or camera permission. The `capture` attribute is ignored and the picker does not offer the camera directly: the person takes the photo with a camera app first and then picks it.
+
+Setting the `WebChromeClient` for this has one side effect the client should know: `alert()`, `confirm()` and `prompt()` now show Android's default dialog. In a WebView without a `WebChromeClient` they return at once as if cancelled.
 
 ## Notification delivery, for the client's wording
 

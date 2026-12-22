@@ -18,6 +18,7 @@
     <string name="retry">Retry</string>
     <string name="change_gateway">Computers</string>
     <string name="no_browser">No app can open this link.</string>
+    <string name="no_file_picker">No app on this phone can pick a file.</string>
     <string name="shortcut_computers">Computers</string>
     <string name="shortcut_computers_long">Switch or add a computer</string>
     <string name="computers_title">Computers</string>

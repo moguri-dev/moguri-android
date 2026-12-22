@@ -24,6 +24,8 @@ data class AppInfo(
         .put("versionName", versionName).put("versionCode", versionCode).put("buildType", buildType).put("packageName", packageName)
         .put("androidRelease", androidRelease).put("sdkInt", sdkInt).put("webView", webView ?: JSONObject.NULL)
         .put("backgroundCheckMinutes", CheckRules.STEADY_MINUTES)
+        // A file input opens the phone's picker: MainActivity's onShowFileChooser.
+        .put("fileChooser", true)
         .toString()
 
     companion object {
