@@ -14,6 +14,8 @@
     <string name="error_credentials">Remove the user name or password from the address.</string>
     <string name="load_failed_title">Can\'t reach %1$s</string>
     <string name="load_failed_body">%1$s\n\nCheck that Moguri is running, the phone gateway is on, tailscale serve is running, and Tailscale is connected on this phone.</string>
+    <string name="load_failed_other_app">Another app answers at this address, so nothing was opened.</string>
+    <string name="load_failed_not_running">Moguri is not running on this computer, or its phone gateway is off.</string>
     <string name="load_failed_ssl">The connection is not secure (certificate error).</string>
     <string name="retry">Retry</string>
     <string name="change_gateway">Computers</string>
