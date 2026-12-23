@@ -28,9 +28,9 @@ Present only on pages of the gateway the WebView was opened for; every other ori
 | `disableNotifications(): void` | 0.2.0 | Deletes what `enableNotifications` stored for this computer and stops its notifications. |
 | `computerName(): string` | 0.3.0 | The name this phone uses for the page's computer, or `""`. |
 | `openComputers(): void` | 0.3.0 | Opens the app's list of computers. |
-| `appInfo(): string` | next release | A JSON object describing the app, see below. It also says whether file inputs open a picker. |
-| `reportProtocolVersion(protocolVersion: number): void` | next release | Tells the app which phone gateway protocol version the client speaks, so About can show it even when notifications are off. Ignored unless it is an integer from 1 to 1000000. Stored for the page's own computer only. Optional. |
-| `openAbout(): void` | next release | Opens the app's About screen. |
+| `appInfo(): string` | 0.4.0 | A JSON object describing the app, see below. It also says whether file inputs open a picker. |
+| `reportProtocolVersion(protocolVersion: number): void` | 0.4.0 | Tells the app which phone gateway protocol version the client speaks, so About can show it even when notifications are off. Ignored unless it is an integer from 1 to 1000000. Stored for the page's own computer only. Optional. |
+| `openAbout(): void` | 0.4.0 | Opens the app's About screen. |
 
 ### `appInfo()`
 
