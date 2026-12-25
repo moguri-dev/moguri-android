@@ -119,7 +119,7 @@ Needs JDK 17 or newer (CI uses 21) and the Android SDK (Android Studio, or `ANDR
 | `./gradlew :app:lintDebug` | Android lint |
 | `./gradlew :app:assembleDebug` | Debug APK in `app/build/outputs/apk/debug/` |
 | `./gradlew :app:installDebug` | Install on a connected device or emulator |
-| `./gradlew :app:assembleRelease` | Release APK, signed only when the signing variables are set ([docs/releasing.md](docs/releasing.md)) |
+| `./gradlew :app:assembleRelease` | Release APK, signed when there is a key in `~/.signing` ([Sign your own build](#sign-your-own-build)) |
 
 Layout:
 
@@ -128,6 +128,19 @@ Layout:
 - `AboutActivity.kt`: the About screen. `AppInfo.kt`: its content and the user agent token (unit tested).
 - `ComputersActivity.kt`: the list of computers. `SetupActivity.kt`: adding one. `Computers.kt`: the list's stored form and names (unit tested). `ComputerStore.kt`: where it is kept. `SiteEraser.kt`: deletes a removed computer's WebView data. `GatewayUrl.kt`: address parsing and origin checks (unit tested).
 - `AppUpdater.kt` and `UpdateReceiver.kt`: the update prompt and install. `AppUpdate.kt`: reading the release (unit tested).
+
+### Sign your own build
+
+The APKs in the releases here are signed, and Android only installs an update signed with the same key. To build a
+release APK yourself or publish a fork, create your own key with the script:
+
+```bash
+scripts/create-signing-key.sh --local   # a key on this computer, for builds of your own
+scripts/create-signing-key.sh           # in a clone of your fork: also stores it for the fork's releases
+```
+
+The key goes to `~/.signing`, where `./gradlew :app:assembleRelease` finds it. Uninstall the app from the releases here before you
+install your own build. More in [the signing key](docs/releasing.md#the-signing-key).
 
 ## Releasing
 
