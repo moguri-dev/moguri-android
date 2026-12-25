@@ -1,9 +1,10 @@
 name: Auto release
-# Every merge to main ships a signed APK. A moguriVersion without a tag is released as it is; any other merge gets a patch
+# Every merge to main that changes more than Markdown ships a signed APK. A moguriVersion without a tag is released as it is; any other merge gets a patch
 # bump pull request that this workflow merges and tags. See docs/releasing.md.
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md']
   workflow_dispatch:
 permissions: {}
 concurrency:
