@@ -1,6 +1,6 @@
 # Releasing
 
-The app version is `moguriVersion` in `gradle.properties`. Every merge to `main` runs `.github/workflows/auto-release.yml`, which tags a version and starts `.github/workflows/release.yml`, which builds, signs and publishes the APK. The version sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every release must be higher than the last one.
+The app version is `moguriVersion` in `gradle.properties`. Every merge to `main` that changes more than Markdown runs `.github/workflows/auto-release.yml`, which tags a version and starts `.github/workflows/release.yml`, which builds, signs and publishes the APK. The version sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every release must be higher than the last one.
 
 ## One-time: signing key
 
