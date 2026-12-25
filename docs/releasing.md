@@ -2,17 +2,11 @@
 
 The app version is `moguriVersion` in `gradle.properties`. Every merge to `main` runs `.github/workflows/auto-release.yml`, which tags a version and starts `.github/workflows/release.yml`, which builds, signs and publishes the APK. The version sets `versionName` (`X.Y.Z`) and `versionCode` (`X * 1000000 + Y * 1000 + Z`), so every release must be higher than the last one.
 
-## One-time: signing key
+## The signing key
 
-Android only installs an update signed with the same key as the installed app, so create the key once and keep a backup outside GitHub.
+Android only installs an update signed with the same key as the installed app, so the key exists once. On a maintainer's computer it is in `~/.signing/moguri-android`: `moguri-release.jks`, and its password in `password`. Keep a backup of both outside GitHub. `SIGNING_DIR` names another folder than `~/.signing`.
 
-```sh
-keytool -genkeypair -v -keystore moguri-release.jks -alias moguri \
-  -keyalg RSA -keysize 4096 -validity 10000
-base64 -i moguri-release.jks | pbcopy   # macOS; on Linux: base64 -w0 moguri-release.jks
-```
-
-Add these repository secrets (Settings → Secrets and variables → Actions):
+The release workflow reads the key from these Actions secrets, which the `moguri-dev` organization holds:
 
 | Secret | Value |
 | --- | --- |
@@ -20,6 +14,14 @@ Add these repository secrets (Settings → Secrets and variables → Actions):
 | `MOGURI_ANDROID_KEYSTORE_PASSWORD` | Keystore password |
 | `MOGURI_ANDROID_KEY_ALIAS` | `moguri` (or your alias) |
 | `MOGURI_ANDROID_KEY_PASSWORD` | Key password |
+
+A fork needs its own key. Run this in a clone whose `origin` is the fork:
+
+```sh
+scripts/create-signing-key.sh
+```
+
+It creates a key in the same place and stores it as the secrets above in the fork. It refuses to create a second key for this repository, and the release workflow here fails for an APK signed with any key other than the one in `scripts/release-certificate.sha256`. A fork that publishes releases must also change the two addresses in `AppUpdate.kt`, or its app looks for updates here and refuses them.
 
 The workflow fails with the names of any missing secrets. The keystore is written to the runner's temp folder and deleted when the step ends.
 
@@ -41,9 +43,7 @@ Keep exactly that one APK and that name. The app's own update check looks for it
 ## Building a signed APK locally
 
 ```sh
-export MOGURI_ANDROID_KEYSTORE=/path/to/moguri-release.jks
-export MOGURI_ANDROID_KEYSTORE_PASSWORD=... MOGURI_ANDROID_KEY_ALIAS=moguri MOGURI_ANDROID_KEY_PASSWORD=...
 ./gradlew :app:assembleRelease
 ```
 
-Without those variables, `assembleRelease` produces `app-release-unsigned.apk`.
+This signs with the key in `~/.signing/moguri-android`. `MOGURI_ANDROID_KEYSTORE` (a path), `MOGURI_ANDROID_KEYSTORE_PASSWORD`, `MOGURI_ANDROID_KEY_ALIAS` and `MOGURI_ANDROID_KEY_PASSWORD` name another key. Without either, `assembleRelease` produces `app-release-unsigned.apk`.

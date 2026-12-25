@@ -7,14 +7,30 @@ val moguriVersion = providers.gradleProperty("moguriVersion").get()
 val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+)$""").matchEntire(moguriVersion)?.destructured?.toList()?.map(String::toInt)
     ?: throw GradleException("moguriVersion must look like 1.2.3, got \"$moguriVersion\".")
 
-// Signing comes from the environment so no key material ever lives in the repository. See docs/releasing.md.
+// The release key comes from the environment in CI, otherwise from ~/.signing, where scripts/create-signing-key.sh puts it.
+// No key material ever lives in the repository. See docs/releasing.md.
+val signingFolder = providers.environmentVariable("SIGNING_DIR")
+    .orElse(providers.environmentVariable("HOME").map { "$it/.signing" })
+    .map { File(it, "moguri-android") }.orNull
+val localKeystore = signingFolder?.resolve("moguri-release.jks")?.takeIf { it.exists() }
+val localPassword = localKeystore?.resolveSibling("password")?.takeIf { it.exists() }?.readText()?.trim()
+if (localKeystore != null && localPassword == null) {
+    logger.warn("$localKeystore has no password file next to it, so release builds stay unsigned.")
+}
+val localSigning = if (localKeystore == null || localPassword == null) emptyMap() else mapOf(
+    "MOGURI_ANDROID_KEYSTORE" to localKeystore.path,
+    "MOGURI_ANDROID_KEYSTORE_PASSWORD" to localPassword,
+    "MOGURI_ANDROID_KEY_ALIAS" to "moguri",
+    "MOGURI_ANDROID_KEY_PASSWORD" to localPassword,
+)
 val signingEnv = listOf(
     "MOGURI_ANDROID_KEYSTORE",
     "MOGURI_ANDROID_KEYSTORE_PASSWORD",
     "MOGURI_ANDROID_KEY_ALIAS",
     "MOGURI_ANDROID_KEY_PASSWORD",
 ).associateWith { providers.environmentVariable(it).orNull }
-val hasReleaseSigning = signingEnv.values.all { !it.isNullOrBlank() }
+val signing = if (signingEnv.values.all { it == null }) localSigning else signingEnv
+val hasReleaseSigning = signing.isNotEmpty() && signing.values.all { !it.isNullOrBlank() }
 
 android {
     namespace = "dev.moguri.android"
@@ -31,10 +47,10 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(signingEnv.getValue("MOGURI_ANDROID_KEYSTORE")!!)
-                storePassword = signingEnv.getValue("MOGURI_ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = signingEnv.getValue("MOGURI_ANDROID_KEY_ALIAS")
-                keyPassword = signingEnv.getValue("MOGURI_ANDROID_KEY_PASSWORD")
+                storeFile = file(signing.getValue("MOGURI_ANDROID_KEYSTORE")!!)
+                storePassword = signing.getValue("MOGURI_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = signing.getValue("MOGURI_ANDROID_KEY_ALIAS")
+                keyPassword = signing.getValue("MOGURI_ANDROID_KEY_PASSWORD")
             }
         }
     }

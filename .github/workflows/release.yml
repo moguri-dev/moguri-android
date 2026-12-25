@@ -60,7 +60,11 @@ jobs:
             echo "::error::$apk is not signed."; exit 1
           fi
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
-          "$apksigner" verify --print-certs "$apk"
+          signers="$("$apksigner" verify --print-certs "$apk")"
+          echo "$signers"
+          if [[ "$GITHUB_REPOSITORY" == moguri-dev/moguri-android ]] && ! grep -qF "SHA-256 digest: $(<scripts/release-certificate.sha256)" <<<"$signers"; then
+            echo "::error::Signed with another key than scripts/release-certificate.sha256. Installed apps would refuse this update."; exit 1
+          fi
           mkdir -p dist
           cp "$apk" "dist/moguri-${TAG#v}.apk"
           (cd dist && sha256sum ./*.apk > SHA256SUMS)
