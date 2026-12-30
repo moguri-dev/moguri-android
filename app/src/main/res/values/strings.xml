@@ -18,6 +18,10 @@
     <string name="load_failed_not_running">Moguri is not running on this computer, or its phone gateway is off.</string>
     <string name="load_failed_ssl">The connection is not secure (certificate error).</string>
     <string name="retry">Retry</string>
+    <string name="open_on_mac">Open on Mac</string>
+    <string name="open_on_mac_opening">Opening on Mac…</string>
+    <string name="open_on_mac_failed">The Mac could not open Moguri.</string>
+    <string name="open_on_mac_no_gateway">Moguri is open on the Mac, but its phone gateway does not answer yet.</string>
     <string name="change_gateway">Computers</string>
     <string name="no_browser">No app can open this link.</string>
     <string name="no_file_picker">No app on this phone can pick a file.</string>
