@@ -164,6 +164,13 @@ class AppUpdater(private val context: Context) {
 
     fun offered(version: String) = preferences.edit().putString(KEY_OFFERED, version).putLong(KEY_OFFERED_AT, System.currentTimeMillis()).apply()
 
+    /** True once, and only when this app can have updates to tell about. */
+    fun shouldAskForNotices(): Boolean {
+        if (off != null || !automatic || preferences.getBoolean(KEY_NOTICES_ASKED, false)) return false
+        preferences.edit().putBoolean(KEY_NOTICES_ASKED, true).apply()
+        return true
+    }
+
     /** From a tap: downloads the update first when that did not happen yet. */
     fun install() {
         if (off == null) worker.execute(::installNow)
@@ -388,6 +395,7 @@ class AppUpdater(private val context: Context) {
         const val KEY_OFFERED = "offered"
         const val KEY_OFFERED_AT = "offeredAt"
         const val KEY_NOTIFIED = "notified"
+        const val KEY_NOTICES_ASKED = "noticesAsked"
         const val KEY_PERMISSION_ASKED = "permissionAskedAt"
         const val NO_SESSION = -1
         const val TIMEOUT_SECONDS = 20L

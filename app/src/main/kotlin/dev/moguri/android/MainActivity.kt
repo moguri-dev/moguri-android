@@ -163,9 +163,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread {
             notificationSync.sync()
             if (isFinishing || isDestroyed) return@runOnUiThread
-            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
-            }
+            if (enabled) requestNotifications(REQUEST_NOTIFICATIONS)
             // The page's switch cannot say how late a notification can be once the app is closed, so the app does.
             if (turnedOn) {
                 deliveryDialog?.dismiss()
@@ -174,9 +172,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Update notifications need the permission too, so it is asked once when a computer first opens. */
+    private fun askForUpdateNotices() {
+        if (appUpdater.shouldAskForNotices()) requestNotifications(REQUEST_UPDATE_NOTICES)
+    }
+
+    private fun requestNotifications(request: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), request)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+        // Android answers with nothing when another request is still open.
+        if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() == PackageManager.PERMISSION_DENIED) {
             Toast.makeText(this, R.string.notify_permission_denied, Toast.LENGTH_LONG).show()
         }
     }
@@ -352,6 +361,7 @@ class MainActivity : ComponentActivity() {
             if (mainFrameFailed) return
             wantedUrl = null
             errorPanel.visibility = View.GONE
+            askForUpdateNotices()
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -430,6 +440,7 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_START_URL = "dev.moguri.android.START_URL"
         private const val STATE_ORIGIN = "dev.moguri.android.ORIGIN"
         private const val REQUEST_NOTIFICATIONS = 1
+        private const val REQUEST_UPDATE_NOTICES = 2
         private const val VPN_WAIT_ATTEMPTS = 10
         private const val VPN_WAIT_STEP_MS = 500L
         private const val GATEWAY_WAIT_ATTEMPTS = 15

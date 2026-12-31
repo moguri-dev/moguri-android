@@ -110,7 +110,7 @@ The app looks for a newer release when you open it (not again within an hour of 
 - **Install:** a dialog in the app, at most once a day per version, or one notification per version when the app is closed. Tapping the notification opens the app and starts the install. Android always asks you to confirm. The first time you also have to allow Moguri to install apps: the app opens that Android page, and goes on when you come back.
 - **Turn it off:** **Computers**, **About**, **Automatic updates**. **Check now** keeps working.
 
-The notification needs Android's notification permission, which the app only asks for when you turn session notifications on. Without it the dialog and About still show the update. The APK stays in the app's private cache until it is installed. Development builds never update themselves.
+The notification needs Android's notification permission, which the app asks for once when a computer first opens, and again when you turn session notifications on. Without it the dialog and About still show the update. The APK stays in the app's private cache until it is installed. Development builds never update themselves.
 
 ### Updates with Obtainium
 
