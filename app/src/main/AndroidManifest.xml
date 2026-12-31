@@ -9,9 +9,14 @@
     <!-- Schedules the notification checks again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Only for updating this app itself from its own GitHub releases, after the person agrees. -->
+    <!-- Only for updating this app itself from its own GitHub releases. Android asks the person to confirm every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- Only to read the pairing QR code, asked for when the person taps Scan QR code. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!-- Lets the app see whether Tailscale is installed and ask it to connect. -->
     <queries>
@@ -65,12 +70,21 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ScanActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".AboutActivity"
             android:exported="false" />
 
         <!-- While the app is closed, asks the person's own computer for missed session notifications. No push service and no foreground service is involved. -->
         <service
             android:name=".CheckJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".UpdateJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

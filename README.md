@@ -12,20 +12,20 @@ The app is a thin native shell around the [Moguri mobile client](https://github.
 
 ## What it does
 
-- Checks GitHub once a day for a newer release of the app and offers to install it, unless [Obtainium](#updates-with-obtainium) installed it. The download is checked against the release checksum, and Android only accepts it when it is signed with the same key. Nothing is downloaded before you agree. The download goes straight into Android's installer, never into your Downloads folder, and Android deletes it once the update is installed or cancelled.
+- **Updates itself** from its GitHub releases, unless [Obtainium](#updates-with-obtainium) installed it. It downloads a newer version by itself on networks without a data charge, checks it, and then asks you to install it. See [Updates](#updates).
 - When you open the app and no VPN is up, it offers to connect Tailscale: it asks the Tailscale app to connect and opens it if that does not work. If Tailscale is not installed, it offers to get it. Signing in and Android's VPN permission stay in the Tailscale app.
-- First run asks for your computer's tailnet address (for example `my-mac.example.ts.net`) and remembers it.
+- **Pairing by QR code:** on first run, and under **Add a computer**, tap **Scan QR code** and point the camera at the code Moguri shows. You type nothing: tap **Pair** on the next screen. You can also enter your computer's tailnet address (for example `my-mac.example.ts.net`) and type the code.
 - **Several computers**, such as home and work: each with its own pairing and notifications. See [Several computers](#several-computers).
 - Shows the mobile client full screen: Inbox, sessions with search, filters and sorting, chat, Stop, questions, one-off approvals, and the session panes (terminal, agent commands, changes, files, plan, pull request and more). See the client's [threat model](https://github.com/moguri-dev/moguri-mobile-client/blob/main/docs/threat-model.md) for what a paired phone can and cannot do.
 - **Notifications** when a session needs your input or approval, finished, failed or stopped. Turn on **Phone notifications** in Moguri on your computer, then tap **Turn on notifications** in the app. Tapping one opens its session. Nothing stays in the notification shade in between: see [Notifications](#notifications) for when they arrive.
-- **Attachments:** the client's **Photo** and **File** buttons open the phone's own file picker, so you can add pictures and files to a message as on the desktop. The app asks for no storage or camera permission: it only gets the files you pick. To send a new photo, take it with your camera app first and then pick it.
+- **Attachments:** the client's **Photo** and **File** buttons open the phone's own file picker, so you can add pictures and files to a message as on the desktop. The app asks for no storage permission: it only gets the files you pick. The camera permission is only for scanning the pairing QR code, and Android asks for it when you tap **Scan QR code**. To send a new photo, take it with your camera app first and then pick it.
 - **Terminal and agent commands** from the client: open a session's terminal, run commands and read their output, once **Phone terminals** is on in Moguri on your computer.
-- Opens `https://*.ts.net` links, such as `https://my-mac.example.ts.net/#pair=ABCD-2345`, and pre-fills the pairing code. A link to a computer you added opens that computer; any other address asks you to confirm before it is added.
+- Opens `https://*.ts.net` links, such as `https://my-mac.example.ts.net/#pair=ABCD-2345`, and pre-fills the pairing code. A link to a computer you added opens that computer; any other address asks you to confirm before it is added. A QR code you scan inside the app needs no second confirmation.
 - Checks that Moguri itself answers before it opens a page. When Moguri is closed or removed and another app answers at the same address, the app says so and opens nothing.
-- **Open on Mac** opens Moguri on your Mac when it was closed, then connects. Shown only when the Open on Mac helper runs on that Mac and allows your Tailscale login.
+- **Open on Mac** opens Moguri on your Mac when it was closed, then connects. Shown only when the [Open on Mac](https://github.com/synctune-io/open-on-mac) helper runs on that Mac and allows your Tailscale login.
 - Links to other sites open in your browser. Certificate errors are always refused.
 - Long-press the app icon, then **Computers**, to switch, add, rename or remove one.
-- **About**, at the bottom of **Computers**: the app's version and build, your Android and WebView versions, and what the app knows about the open computer. **Copy details** puts it all on the clipboard for a bug report. See [About](#about).
+- **About**, at the bottom of **Computers**: the app's version and build, your Android and WebView versions, and what the app knows about the open computer. **Copy details** puts it all on the clipboard for a bug report. Updates are there too. See [About](#about).
 - Nothing is backed up or transferred to a new phone: pair again after a reinstall.
 
 Requires Android 11 (API 30) or newer and the [Tailscale app](https://tailscale.com/download/android) signed in to the same tailnet as your computer.
@@ -51,7 +51,7 @@ Android picks the exact moment of each check, so the times above are typical, no
 
 **When a computer refuses the phone**, for example after you unpaired it, you get one ordinary notification saying so. Opening that computer in the app reconnects it or shows why it cannot.
 
-**Updates of the app** are offered when you open it, as before; they are not notifications.
+**Updates of the app** have their own "App updates" channel, so you can turn them off without losing the others. See [Updates](#updates).
 
 To ask your computer the app stores the paired device token in its private storage, which is not backed up. Turning notifications off in the client deletes it and stops the checks.
 
@@ -82,14 +82,16 @@ Open **Computers** (tap the computer's name at the top of the client, or long-pr
 
 **Copy details** copies all of it as plain text. It contains your computer's tailnet address and name but never a token or pairing code. Read it before you paste it somewhere public.
 
+Below that are the app's own [updates](#updates): their status, **Automatic updates** and **Check now**.
+
 What the client itself can read from the app is in [docs/web-client-contract.md](docs/web-client-contract.md).
 
 ## Setup
 
 1. In Moguri on your computer: **Settings → Integrations → Phone**. Turn the gateway on and add your Tailscale login.
 2. Run the `tailscale serve` command Moguri shows (Moguri never runs it for you and never uses Funnel).
-3. Install the APK (see below), open Moguri, enter the tailnet address and tap **Connect**.
-4. In Moguri on your computer, click **Pair a phone** and type the code on the phone.
+3. Install the APK (see below) and open Moguri on the phone.
+4. In Moguri on your computer, click **Pair a phone**. On the phone, tap **Scan QR code**, scan the code and tap **Pair**. Without a camera, enter the tailnet address, tap **Connect** and type the code.
 
 ### Getting the APK
 
@@ -98,6 +100,17 @@ What the client itself can read from the app is in [docs/web-client-contract.md]
 - **Development builds:** every CI run uploads a debug APK as the `moguri-debug-apk` artifact.
 
 Sideloading needs "Install unknown apps" allowed for the app you open the APK with.
+
+### Updates
+
+The app looks for a newer release when you open it (not again within an hour of the last check) and about twice a day in the background.
+
+- **Download:** by itself only on a network without a data charge, such as Wi-Fi. On other networks the app only tells you when you open it, and downloads when you tap **Update** or **Check now**. The background check waits for such a network and for enough battery.
+- **Checks:** the APK must match the release checksum, be this app, have a higher version code and be signed with the same key as the installed app. Anything else is deleted.
+- **Install:** a dialog in the app, at most once a day per version, or one notification per version when the app is closed. Tapping the notification opens the app and starts the install. Android always asks you to confirm. The first time you also have to allow Moguri to install apps: the app opens that Android page, and goes on when you come back.
+- **Turn it off:** **Computers**, **About**, **Automatic updates**. **Check now** keeps working.
+
+The notification needs Android's notification permission, which the app only asks for when you turn session notifications on. Without it the dialog and About still show the update. The APK stays in the app's private cache until it is installed. Development builds never update themselves.
 
 ### Updates with Obtainium
 
@@ -108,7 +121,7 @@ Sideloading needs "Install unknown apps" allowed for the app you open the APK wi
 
 Updates keep your pairings, because every release is signed with the same key. That also means you can switch to Obtainium with the app already installed.
 
-Moguri asks Android which app installed it, and does not offer updates itself when that was Obtainium. If you installed the first APK by hand, Moguri keeps offering updates until Obtainium has installed one. It also keeps offering them when Obtainium is set to install under another app's name.
+Moguri asks Android which app installed it, and does not check, download or offer updates itself when that was Obtainium. If you installed the first APK by hand, Moguri keeps offering updates until Obtainium has installed one. It also keeps offering them when Obtainium is set to install under another app's name.
 
 ## Development
 
@@ -126,9 +139,9 @@ Layout:
 
 - `app/src/main/kotlin/dev/moguri/android/MainActivity.kt`: the WebView, navigation rules, error screen, and the file picker for the page's file inputs. `FileChooser.kt`: the picker's rules (unit tested).
 - `NotificationSync.kt`: when to hold connections and when to check ([docs/notifications.md](docs/notifications.md)). `BackgroundChecks.kt`: the alarm and the jobs Android runs the checks with. `CheckRules.kt`: their timing and rules (unit tested). `Notifier.kt`: the Android notifications. `GatewayConnection.kt`: one computer's connection, its position and its retries. `NotificationBridge.kt`: `window.MoguriAndroid`, the calls the client makes ([docs/web-client-contract.md](docs/web-client-contract.md)). `PhoneNotices.kt`: the socket's wire format (unit tested). `NotificationStore.kt`: what each connection needs. `BootReceiver.kt`: schedules the checks again after boot or an update. `MoguriApp.kt`: knows whether the app is on screen.
-- `AboutActivity.kt`: the About screen. `AppInfo.kt`: its content and the user agent token (unit tested).
-- `ComputersActivity.kt`: the list of computers. `SetupActivity.kt`: adding one. `Computers.kt`: the list's stored form and names (unit tested). `ComputerStore.kt`: where it is kept. `SiteEraser.kt`: deletes a removed computer's WebView data. `GatewayUrl.kt`: address parsing and origin checks (unit tested).
-- `AppUpdater.kt` and `UpdateReceiver.kt`: the update prompt and install. `AppUpdate.kt`: reading the release (unit tested).
+- `AboutActivity.kt`: the About screen, with the update settings. `AppInfo.kt`: its content and the user agent token (unit tested).
+- `ComputersActivity.kt`: the list of computers. `SetupActivity.kt`: adding one. `ScanActivity.kt`: the camera screen. `Qr.kt`: reading a QR code (unit tested). `Computers.kt`: the list's stored form and names (unit tested). `ComputerStore.kt`: where it is kept. `SiteEraser.kt`: deletes a removed computer's WebView data. `GatewayUrl.kt`: address parsing and origin checks (unit tested).
+- `AppUpdater.kt`: finds, downloads, verifies and installs updates. `UpdateJobService.kt`: the background check. `UpdatePrompt.kt` and `UpdateNotice.kt`: the dialog and the notification. `UpdateReceiver.kt`: Android's answer to an install. `AppUpdate.kt`: reading and verifying a release, and when to check and offer (unit tested).
 
 ### Sign your own build
 

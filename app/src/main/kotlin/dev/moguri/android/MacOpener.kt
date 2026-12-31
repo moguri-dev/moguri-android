@@ -9,7 +9,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
-import java.net.URI
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -79,10 +78,7 @@ class MacOpener(private val pollMs: Long = POLL_MS, private val send: (method: S
         private val client by lazy { OkHttpClient.Builder().followRedirects(false).callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS).build() }
 
         /** Where the helper of the computer at [origin] would be, or null when that is not a Tailscale address. */
-        fun helperFor(origin: String): String? {
-            val host = GatewayUrl.originOf(origin)?.let { URI(it).host } ?: return null
-            return if (host.endsWith(".ts.net")) "https://$host:$PORT" else null
-        }
+        fun helperFor(origin: String): String? = GatewayUrl.tailnetHost(origin)?.let { "https://$it:$PORT" }
 
         private fun request(helper: String, method: String, path: String): Answer {
             val body = if (method == "POST") ByteArray(0).toRequestBody() else null

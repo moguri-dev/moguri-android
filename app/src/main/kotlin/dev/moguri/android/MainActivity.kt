@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private var webViewDestroyed = false
     private var tailscaleDialog: AlertDialog? = null
     private var deliveryDialog: AlertDialog? = null
-    private var updater: AppUpdater? = null
+    private val updatePrompt = UpdatePrompt(this)
     private val identity = GatewayIdentity()
     private lateinit var openOnMac: Button
     private var mac: MacOpener.Background? = null
@@ -96,7 +96,6 @@ class MainActivity : ComponentActivity() {
         val saved = savedInstanceState?.takeIf { it.getString(STATE_ORIGIN) == origin }
         if (saved == null) load(startUrl) else whenMoguri(startUrl) { if (webView.restoreState(saved) == null) webView.loadUrl(startUrl) }
         if (savedInstanceState == null) offerTailscale()
-        updater = AppUpdater(this).also(AppUpdater::checkDaily)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -385,6 +384,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        updatePrompt.start()
+    }
+
+    override fun onStop() {
+        updatePrompt.stop()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized && !webViewDestroyed) {
@@ -408,7 +417,7 @@ class MainActivity : ComponentActivity() {
         identity.cancel()
         tailscaleDialog?.dismiss()
         deliveryDialog?.dismiss()
-        updater?.close()
+        updatePrompt.close()
         mac?.close()
         // The page must not be left waiting for a picker whose answer has nowhere to go.
         fileRequests.finish(null)
