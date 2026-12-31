@@ -68,7 +68,7 @@ Tap the computer's name at the top of the client, or long-press the app icon and
 
 The phone has to reach all of them over the tailnet it is signed in to at that moment. For computers in different tailnets, share one into the other tailnet or switch accounts in the Tailscale app: while you are in one tailnet, notifications from the other wait.
 
-**Remove** deletes the computer's token, cache and notifications from the phone, also while that computer is off. It cannot tell the computer: click **Unpair** there too.
+**Remove** deletes the computer's token, last chats, cache and notifications from the phone, also while that computer is off. It cannot tell the computer: click **Unpair** there too.
 
 Coming from a version with one address, that address is already in the list and stays paired.
 
