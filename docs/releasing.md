@@ -38,7 +38,7 @@ The bump needs **Allow GitHub Actions to create and approve pull requests** (Set
 
 The workflow runs the unit tests, builds the signed release APK, checks it with `apksigner verify`, and publishes a GitHub release with `moguri-X.Y.Z.apk` and `SHA256SUMS`.
 
-Keep exactly that one APK and that name. The app's own update check looks for it, and Obtainium needs no filter only while there is a single APK. CI and the release both run `scripts/single-apk.sh`, which fails when the release build produces more than one APK, for example after adding splits per ABI.
+Keep exactly that one APK and that name. The app's own update check looks for it and refuses an APK with another checksum, package name or signing key, or without a higher version code, and Obtainium needs no filter only while there is a single APK. CI and the release both run `scripts/single-apk.sh`, which fails when the release build produces more than one APK, for example after adding splits per ABI.
 
 ## Building a signed APK locally
 

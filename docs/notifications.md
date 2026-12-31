@@ -57,12 +57,12 @@ Android documents the limits this relies on:
 - **Exact alarms.** `SCHEDULE_EXACT_ALARM` is a special permission the user has to grant in settings, `USE_EXACT_ALARM` is meant for alarm clocks and calendars, and Doze limits both to the same one per nine minutes anyway.
 - **Asking to be exempt from battery optimization and running a plain background service.** The exemption allows network and wake locks in Doze but is not a documented way to keep a service alive, and Android may stop the process at any time.
 - **A push service.** It would need a server that knows about your sessions, which is what this app avoids.
-- **WorkManager.** It runs on JobScheduler on every Android version this app supports. The app uses JobScheduler directly for its two jobs and so adds no dependency.
+- **WorkManager.** It runs on JobScheduler on every Android version this app supports. The app uses JobScheduler directly for its jobs and so adds no dependency.
 
 ## Other notifications
 
 - **A computer refuses the phone** (the gateway closes the connection with code 1008: the device was unpaired or revoked, or the stored protocol version no longer matches). A background check posts one ordinary, dismissible notification in the "Connection problems" channel. It is not repeated until that computer accepted the phone again or its notifications were turned on anew. On screen there is no such notification: the client itself reconnects or shows the problem.
-- **App updates** are offered in a dialog when the app is opened, at most once a day. There is no background check for them.
+- **App updates** have the channel "App updates". A periodic job (every 12 hours, on an unmetered network, with enough battery, kept across restarts) downloads and verifies a newer release and posts one dismissible notification per version, unless the app is on screen, where a dialog offers it. Tapping it opens About and starts the install. The job is not scheduled when automatic updates are off, when Obtainium installed the app, or in development builds.
 
 ## Stored on the phone
 

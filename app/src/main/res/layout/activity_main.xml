@@ -44,6 +44,15 @@
             android:text="@string/retry" />
 
         <Button
+            android:id="@+id/open_on_mac"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/open_on_mac"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/change_gateway"
             style="@android:style/Widget.Material.Button.Borderless.Colored"
             android:layout_width="wrap_content"

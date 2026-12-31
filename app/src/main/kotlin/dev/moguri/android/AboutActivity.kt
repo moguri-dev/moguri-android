@@ -2,26 +2,81 @@ package dev.moguri.android
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 
-/** What a bug report needs: the app, the phone, and what the app knows about the selected computer. */
+/** What a bug report needs: the app, the phone, and what the app knows about the selected computer. Also the app's own updates. */
 class AboutActivity : ComponentActivity() {
     private var lines = emptyList<Pair<String, String>>()
+    private val updates: (UpdateState) -> Unit = ::showUpdate
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_about)
         findViewById<View>(R.id.root).padForSystemBars()
         findViewById<Button>(R.id.copy).setOnClickListener { copy() }
+        findViewById<Switch>(R.id.update_automatic).apply {
+            isChecked = appUpdater.automatic
+            setOnCheckedChangeListener { _, on -> appUpdater.automatic = on }
+        }
+        findViewById<Button>(R.id.update_check).setOnClickListener { appUpdater.checkNow() }
+        findViewById<Button>(R.id.update_install).setOnClickListener { appUpdater.install() }
+        if (savedInstanceState == null) installIfAsked(intent)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        installIfAsked(intent)
+    }
+
+    private fun installIfAsked(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_INSTALL, false)) appUpdater.install()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        appUpdater.watch(updates)
+    }
+
+    override fun onStop() {
+        appUpdater.unwatch(updates)
+        super.onStop()
+    }
+
+    private fun showUpdate(state: UpdateState) {
+        val off = appUpdater.off
+        findViewById<View>(R.id.update_controls).visibility = if (off == null) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.update_install).visibility = if (state is UpdateState.Ready || state is UpdateState.Available) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.update_check).isEnabled = state !is UpdateState.Checking && state !is UpdateState.Downloading && state !is UpdateState.Installing
+        findViewById<TextView>(R.id.update_status).text = when (off) {
+            AppUpdater.Off.DEBUG -> getString(R.string.updates_debug)
+            AppUpdater.Off.OBTAINIUM -> getString(R.string.updates_obtainium)
+            null -> updateText(state)
+        }
+    }
+
+    private fun updateText(state: UpdateState): String = when (state) {
+        UpdateState.Idle -> if (appUpdater.checkedAt == 0L) getString(R.string.updates_never_checked) else getString(R.string.updates_last_checked, ago(appUpdater.checkedAt))
+        UpdateState.Checking -> getString(R.string.updates_checking)
+        UpdateState.Current -> getString(R.string.updates_current, ago(appUpdater.checkedAt))
+        is UpdateState.Available -> getString(R.string.updates_available, state.version)
+        is UpdateState.Downloading -> getString(R.string.updates_downloading, state.version)
+        is UpdateState.Ready -> if (state.problem == null) getString(R.string.updates_ready, state.version) else getString(R.string.updates_ready_problem, state.version, state.problem)
+        is UpdateState.Installing -> getString(R.string.updates_installing, state.update.version)
+        is UpdateState.Failed -> getString(R.string.updates_failed, state.reason)
+    }
+
+    private fun ago(time: Long): CharSequence = DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
 
     override fun onResume() {
         super.onResume()
@@ -55,7 +110,7 @@ class AboutActivity : ComponentActivity() {
         contact == null -> getString(R.string.about_notifications_on)
         else -> getString(
             R.string.about_notifications_contact,
-            DateUtils.getRelativeTimeSpanString(contact.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+            ago(contact.at),
             getString(
                 when (contact.state) {
                     GatewayConnection.State.REFUSED -> R.string.about_contact_refused
@@ -85,5 +140,13 @@ class AboutActivity : ComponentActivity() {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.about_app), text))
         // Android 13 and newer show their own confirmation of a copy.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(this, R.string.about_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        private const val EXTRA_INSTALL = "dev.moguri.android.INSTALL_UPDATE"
+
+        /** Opens this screen and starts installing the update that is ready. */
+        fun install(context: Context): Intent =
+            Intent(context, AboutActivity::class.java).putExtra(EXTRA_INSTALL, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

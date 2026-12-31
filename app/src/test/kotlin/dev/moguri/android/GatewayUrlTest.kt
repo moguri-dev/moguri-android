@@ -38,6 +38,21 @@ class GatewayUrlTest {
     }
 
     @Test
+    fun `a scanned pairing code of a tailnet computer is taken as it is`() {
+        assertEquals("https://my-mac.example.ts.net/#pair=ABCD-2345", GatewayUrl.scanned("https://my-mac.example.ts.net/#pair=ABCD-2345")?.startUrl)
+        assertEquals("https://my-mac.example.ts.net:8443", GatewayUrl.scanned(" https://my-mac.example.ts.net:8443/#pair=ABCD-2345\n")?.origin)
+    }
+
+    @Test
+    fun `any other scanned code is refused`() {
+        for (text in listOf(
+            "", "ABCD-2345", "my-mac.example.ts.net/#pair=ABCD-2345", "https://my-mac.example.ts.net/", "https://my-mac.example.ts.net/#pair=",
+            "https://my-mac.example.ts.net/#session=abc", "http://my-mac.example.ts.net/#pair=ABCD-2345", "https://example.invalid/#pair=ABCD-2345",
+            "https://my-mac.example.ts.net.example.invalid/#pair=ABCD-2345", "https://example-ts.net/#pair=ABCD-2345", "https://me:secret@my-mac.example.ts.net/#pair=ABCD-2345",
+        )) assertNull(text, GatewayUrl.scanned(text))
+    }
+
+    @Test
     fun `invalid inputs explain why`() {
         assertEquals(GatewayInput.Reason.EMPTY, reason("   "))
         assertEquals(GatewayInput.Reason.NOT_HTTPS, reason("http://host.ts.net"))

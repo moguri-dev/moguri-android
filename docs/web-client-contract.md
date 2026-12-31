@@ -64,7 +64,7 @@ Activating an `<input type="file">` opens the phone's own file picker, from the 
 - Cancelling the picker gives the input no files, like in a browser. Every request is answered exactly once, so a later tap always opens a new picker. If the phone has no app that can pick a file, the request is answered with no files and the app says so.
 - Only the page of the computer the screen was opened for gets a picker. A request while the main frame shows any other origin is answered with no files.
 - The page only ever receives `content:` addresses that the picker granted. Anything else a picker app returns is dropped.
-- The app declares no storage or camera permission. The `capture` attribute is ignored and the picker does not offer the camera directly: the person takes the photo with a camera app first and then picks it.
+- The app declares no storage permission. Its camera permission is only for its own QR scanner: a page gets no camera access. The `capture` attribute is ignored and the picker does not offer the camera directly: the person takes the photo with a camera app first and then picks it.
 
 Setting the `WebChromeClient` for this has one side effect the client should know: `alert()`, `confirm()` and `prompt()` now show Android's default dialog. In a WebView without a `WebChromeClient` they return at once as if cancelled.
 

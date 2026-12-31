@@ -41,6 +41,16 @@ object GatewayUrl {
         return GatewayInput.Valid(origin, "$origin/$fragment")
     }
 
+    /** The address and pairing code in a QR code from Moguri's pairing screen, or null for any other code. */
+    fun scanned(text: String): GatewayInput.Valid? {
+        val parsed = parse(text) as? GatewayInput.Valid ?: return null
+        val code = parsed.startUrl.substringAfter("#pair=", "")
+        return parsed.takeIf { explicitScheme.containsMatchIn(text.trim()) && code.isNotEmpty() && tailnetHost(parsed.origin) != null }
+    }
+
+    /** The host of [origin] when it is a Tailscale address. */
+    fun tailnetHost(origin: String): String? = originOf(origin)?.let { URI(it).host }?.takeIf { it.endsWith(".ts.net") }
+
     /** The client URL that opens one session, as a tapped notification does. */
     fun sessionUrl(origin: String, sessionId: String): String = "$origin/#session=${URLEncoder.encode(sessionId, "UTF-8").replace("+", "%20")}"
 

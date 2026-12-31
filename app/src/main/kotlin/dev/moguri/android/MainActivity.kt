@@ -26,6 +26,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -50,8 +51,10 @@ class MainActivity : ComponentActivity() {
     private var webViewDestroyed = false
     private var tailscaleDialog: AlertDialog? = null
     private var deliveryDialog: AlertDialog? = null
-    private var updater: AppUpdater? = null
+    private val updatePrompt = UpdatePrompt(this)
     private val identity = GatewayIdentity()
+    private lateinit var openOnMac: Button
+    private var mac: MacOpener.Background? = null
 
     /** The address still to be shown, kept with its fragment while the computer does not answer as Moguri. */
     private var wantedUrl: String? = null
@@ -80,6 +83,9 @@ class MainActivity : ComponentActivity() {
         findViewById<View>(R.id.change_gateway).setOnClickListener {
             startActivity(Intent(this, ComputersActivity::class.java))
         }
+        mac = MacOpener.Background(origin)
+        openOnMac = findViewById(R.id.open_on_mac)
+        openOnMac.setOnClickListener { openMoguriOnMac() }
         configureWebView()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -90,7 +96,6 @@ class MainActivity : ComponentActivity() {
         val saved = savedInstanceState?.takeIf { it.getString(STATE_ORIGIN) == origin }
         if (saved == null) load(startUrl) else whenMoguri(startUrl) { if (webView.restoreState(saved) == null) webView.loadUrl(startUrl) }
         if (savedInstanceState == null) offerTailscale()
-        updater = AppUpdater(this).also(AppUpdater::checkDaily)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -158,9 +163,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread {
             notificationSync.sync()
             if (isFinishing || isDestroyed) return@runOnUiThread
-            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
-            }
+            if (enabled) requestNotifications(REQUEST_NOTIFICATIONS)
             // The page's switch cannot say how late a notification can be once the app is closed, so the app does.
             if (turnedOn) {
                 deliveryDialog?.dismiss()
@@ -169,9 +172,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Update notifications need the permission too, so it is asked once when a computer first opens. */
+    private fun askForUpdateNotices() {
+        if (appUpdater.shouldAskForNotices()) requestNotifications(REQUEST_UPDATE_NOTICES)
+    }
+
+    private fun requestNotifications(request: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), request)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+        // Android answers with nothing when another request is still open.
+        if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() == PackageManager.PERMISSION_DENIED) {
             Toast.makeText(this, R.string.notify_permission_denied, Toast.LENGTH_LONG).show()
         }
     }
@@ -207,7 +221,11 @@ class MainActivity : ComponentActivity() {
 
     private fun currentUrl(): String = wantedUrl ?: webView.url ?: "$origin/"
 
-    private fun load(url: String) = whenMoguri(url) { webView.loadUrl(url) }
+    private fun load(url: String) {
+        // The check of a new load replaces the one that waits for the Mac.
+        setOpeningOnMac(false)
+        whenMoguri(url) { webView.loadUrl(url) }
+    }
 
     /** Runs [show] only when no other app answers at the computer's address. */
     private fun whenMoguri(url: String, show: () -> Unit) {
@@ -230,6 +248,34 @@ class MainActivity : ComponentActivity() {
         findViewById<TextView>(R.id.error_title).text = getString(R.string.load_failed_title, computers.find(origin)?.name ?: getString(R.string.app_name))
         findViewById<TextView>(R.id.error_text).text = getString(R.string.load_failed_body, message)
         errorPanel.visibility = View.VISIBLE
+        // Only a computer with the helper shows the button.
+        if (openOnMac.visibility != View.VISIBLE) mac?.available { if (it) openOnMac.visibility = View.VISIBLE }
+    }
+
+    private fun openMoguriOnMac() {
+        setOpeningOnMac(true)
+        mac?.open { problem ->
+            if (problem == null) return@open awaitGateway(GATEWAY_WAIT_ATTEMPTS)
+            setOpeningOnMac(false)
+            Toast.makeText(this, problem.ifEmpty { getString(R.string.open_on_mac_failed) }, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Moguri's window opens before its phone gateway answers, so the page waits for the gateway. */
+    private fun awaitGateway(attempts: Int) {
+        identity.check(origin) { verdict ->
+            if (verdict != GatewayIdentity.Verdict.MOGURI && attempts > 0) {
+                handler.postDelayed({ awaitGateway(attempts - 1) }, GATEWAY_WAIT_STEP_MS)
+                return@check
+            }
+            setOpeningOnMac(false)
+            if (verdict == GatewayIdentity.Verdict.MOGURI) load(currentUrl()) else Toast.makeText(this, R.string.open_on_mac_no_gateway, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun setOpeningOnMac(opening: Boolean) {
+        openOnMac.isEnabled = !opening
+        openOnMac.setText(if (opening) R.string.open_on_mac_opening else R.string.open_on_mac)
     }
 
     private fun openOutside(uri: Uri) {
@@ -315,6 +361,7 @@ class MainActivity : ComponentActivity() {
             if (mainFrameFailed) return
             wantedUrl = null
             errorPanel.visibility = View.GONE
+            askForUpdateNotices()
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -347,6 +394,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        updatePrompt.start()
+    }
+
+    override fun onStop() {
+        updatePrompt.stop()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized && !webViewDestroyed) {
@@ -370,7 +427,8 @@ class MainActivity : ComponentActivity() {
         identity.cancel()
         tailscaleDialog?.dismiss()
         deliveryDialog?.dismiss()
-        updater?.close()
+        updatePrompt.close()
+        mac?.close()
         // The page must not be left waiting for a picker whose answer has nowhere to go.
         fileRequests.finish(null)
         if (::webView.isInitialized && !webViewDestroyed) webView.destroy()
@@ -382,8 +440,11 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_START_URL = "dev.moguri.android.START_URL"
         private const val STATE_ORIGIN = "dev.moguri.android.ORIGIN"
         private const val REQUEST_NOTIFICATIONS = 1
+        private const val REQUEST_UPDATE_NOTICES = 2
         private const val VPN_WAIT_ATTEMPTS = 10
         private const val VPN_WAIT_STEP_MS = 500L
+        private const val GATEWAY_WAIT_ATTEMPTS = 15
+        private const val GATEWAY_WAIT_STEP_MS = 2_000L
 
         private var open = WeakReference<MainActivity>(null)
 

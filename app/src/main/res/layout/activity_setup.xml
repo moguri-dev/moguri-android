@@ -36,11 +36,19 @@
             android:text="@string/setup_body"
             android:textColor="@color/moguri_muted" />
 
+        <Button
+            android:id="@+id/scan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:minHeight="48dp"
+            android:text="@string/scan_qr" />
+
         <EditText
             android:id="@+id/address"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="8dp"
             android:autofillHints="url"
             android:hint="@string/setup_hint"
             android:imeOptions="actionNext"
